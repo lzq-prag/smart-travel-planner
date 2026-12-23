@@ -174,7 +174,7 @@ async function editInput() {
   const input = retryInput.value
   if (!input) return
   if ('request' in input) {
-    saveDraft('plan', { form: planForm(input.request), text: readDraft<string>('plan-job:' + job.value?.job_id) ?? '' })
+    saveDraft('plan', { pending: true, form: planForm(input.request), text: readDraft<string>('plan-job:' + job.value?.job_id) ?? '' })
     await router.push('/plan/new')
   } else if ('edit' in input) {
     try {
@@ -197,7 +197,7 @@ async function replan() {
   if (!input || !('edit' in input)) return
   try {
     const overview = await api<Schema['ItineraryDetail']>('/itineraries/' + input.itinerary_id)
-    saveDraft('plan', { form: planForm(overview.request ?? undefined), text: input.edit.instruction })
+    saveDraft('plan', { pending: true, form: planForm(overview.request ?? undefined), text: input.edit.instruction })
     await router.push('/plan/new')
   } catch (e) { error.value = errorText(e) }
 }

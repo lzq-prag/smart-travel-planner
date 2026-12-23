@@ -57,6 +57,13 @@ class PlanRows(StrictObject):
             return ("景点行缺少地点。每行 attraction 第4列必须填写 places 内与标题匹配的 P 编号，"
                     "不能为 null，也不能只写在证据数组里。无匹配时改选候选内的景点。"
                     "保留原始需求，重新返回完整且符合 Schema 的 JSON 对象。")
+        timed = [activity for activity in self.plan.activities if activity.start_time is not None]
+        for previous, current in zip(timed, timed[1:]):
+            if previous.day_index == current.day_index and current.start_time < previous.end_time:
+                return (f"第{current.day_index}天活动时段重叠：{previous.start_time:%H:%M}–{previous.end_time:%H:%M}与"
+                        f"{current.start_time:%H:%M}–{current.end_time:%H:%M}。"
+                        "重新规划该日，景点和用餐逐项按顺序安排，后项开始时间必须晚于或等于前项结束时间，"
+                        "保留交通缓冲并重新计算每项时长。其他日期和预算也必须完整，返回完整JSON。")
         return None
 
     @property
@@ -114,7 +121,9 @@ class CompactPlanGenerator:
         budget_instruction = (
             f"参考总额{guidance['recommended_total_fen']}分，其中住宿{targets['stay']}分、"
             f"餐饮{targets['food']}分、门票及体验{targets['ticket_and_other']}分、"
-            f"交通{targets['transport']}分。预算建议只用于选择体验档次。"
+            f"交通{targets['transport']}分。预算建议用于选择体验档次。"
+            "优先按人数和间夜安排有质量的住宿、地方餐饮及有依据的体验，避免高预算仍默认廉价旅馆或漏列餐宿。"
+            "若实际有依据的费用明显低于参考额度，说明原因，不得凭空抬价或重复计费。"
         )
         data.update(places=places, evidence=guides)
         if any("price_quote" in item for item in original_evidence.values()):
@@ -126,9 +135,10 @@ class CompactPlanGenerator:
             data.update(prices=prices, recommended_prices=recommendations)
             budget_instruction += (
                 "prices的C编号是[P地点,商品,类别,全员参考分,餐次,适用星期,票型关键词或报价类型]。"
-                "优先从recommended_prices及prices挑选与用户需求和每日路线相符的住宿、餐饮和体验，"
+                "优先从recommended_prices及prices挑选与用户需求和每日路线相符的住宿、餐饮和体验；均衡方案优先考虑recommended_prices.stay中的第一项，若符合路线和全员预算则围绕该酒店安排交通及景点；预算允许的品质住宿可高于住宿分类参考额，结合全程费用接近目标，"
                 "在activity的P地点与证据数组同时使用对应P和C。全员参考价已乘人数/房间，不再乘。"
                 "历史起价、人均消费均为参考，不能当作实时价格。仅安排付费体验时写具体票型，街区免费步行不能套联票。遵守餐次、适用星期及房费含餐限制。"
+                "用户未明确要求省钱或免费且预算充足时，应优先安排符合日期和兴趣的本地代表性、有明确票价依据的付费体验，避免全部游览免费景点；冬季项目需提示实际开闭园日期待核验。"
             )
         result = await self.adapter.generate(
             system + FORMAT + budget_instruction, json.dumps(data, ensure_ascii=False, separators=(",", ":")), PlanRows

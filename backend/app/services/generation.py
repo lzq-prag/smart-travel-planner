@@ -29,6 +29,9 @@ from app.services.price_catalog import active_records, catalog_places, evidence_
 from app.services.retrieval import retrieve
 from app.services.weather import load_weather_advice
 from app.services.web_retrieval import retrieve_web
+from app.services import hong_kong_places
+from app.poi_store import official_hk_ids
+from app.budget_text import budget_guidance
 
 EVIDENCE_SNIPPET_CHARS = 240
 FUZHOU_LANDMARKS = {
@@ -121,6 +124,10 @@ async def run_generation(payload: dict, on_stage, owner_user_id: str, *, job_id:
     settings = load_settings()
     request = TripRequest.model_validate(payload["request"])
     targets = requested_landmarks(request)
+    guidance = budget_guidance(request.model_dump(), "")
+    quality_queries = ()
+    if request.city_code != "350100" and request.days > 1 and guidance["style"] != "budget" and guidance["stay_nightly_all_rooms_fen"] >= 80000 * ((request.people+1)//2):
+        quality_queries = ("四星级酒店", "地方特色餐厅")
     city_name = await asyncio.to_thread(_city_name, request.city_code)
 
     on_stage("retrieve_or_candidates")
@@ -128,7 +135,8 @@ async def run_generation(payload: dict, on_stage, owner_user_id: str, *, job_id:
     guides = asyncio.create_task(_guide_evidence(request))
     online = asyncio.create_task(retrieve_web(settings, request, city_name))
     try:
-        places = (await build_candidates(request.city_code, tuple(targets)) if targets
+        requested = (*targets, *quality_queries)
+        places = (await build_candidates(request.city_code, requested) if requested
                   else await build_candidates(request.city_code))
         weather_notes, weather_warnings = await load_weather_advice(request, job_id=job_id)
         try:
@@ -150,12 +158,15 @@ async def run_generation(payload: dict, on_stage, owner_user_id: str, *, job_id:
                 task.cancel()
         await asyncio.gather(guides, online, return_exceptions=True)
 
+    official = await asyncio.to_thread(official_hk_ids, [p.poi_id for p in places]) if request.city_code == "810000" else set()
+    if official:
+        weather_warnings.append("高德地点检索暂不可用，景点采用香港文化体育及旅游局公开资料；营业时间、价格、餐饮及住宿请以出行前核实为准。")
     for place in places:
         evidence[place.poi_id] = {
             "source_type": "map",
             "title": place.name,
-            "snippet": place.address,
-            "source_url": None,
+            "snippet": f"{hong_kong_places.SOURCE_NAME}：{place.address}" if place.poi_id in official else place.address,
+            "source_url": hong_kong_places.SOURCE_URL if place.poi_id in official else None,
         }
 
     on_stage("generate")
@@ -185,14 +196,44 @@ async def run_generation(payload: dict, on_stage, owner_user_id: str, *, job_id:
 
     async with httpx.AsyncClient(trust_env=False) as client:
         service = TravelAIService(CompactPlanGenerator(DashScopeAdapter(settings, client)))
+        retried = False
         try:
             generated = await service.generate(request, places, evidence, weather_notes=weather_notes)
         except ServiceError as exc:
+            retried = True
             if exc.code not in ("INVALID_PLAN", "INVALID_MODEL_OUTPUT"):
                 raise
             log_event("single_plan_retry", job_id=job_id, code=exc.code)
             generated = await service.generate(request, places, evidence, weather_notes=weather_notes,
                                                variant_instruction="严格检查所有费用分项求和不得超过总预算；宁可减少收费活动。")
+        total = sum(item.amount_fen for item in generated.value.budget_items)
+        target = guidance["recommended_total_fen"]
+        if (not retried and guidance["style"] != "budget" and target-total >= 100000 and total < target*0.75
+                and quality_queries):
+            stay_total = sum(item.amount_fen for item in generated.value.budget_items if item.category == "stay")
+            nights = request.days-1
+            instruction = (f"上一方案全员估算{total/100:.0f}元，参考目标{target/100:.0f}元。"
+                           "选择实际可用的品质住宿、特色餐饮及体验，尽可能接近参考预算；仅有依据才安排付费活动，"
+                           "不能只提高原活动金额。价格未知明确标为预算预留。")
+            user_text = " ".join([request.notes,*request.preferences])
+            quotes = [meta["price_quote"] for meta in evidence.values() if "price_quote" in meta
+                      and meta["price_quote"]["category"] == "stay"]
+            candidates = [(q, total-stay_total+q["total_fen"]*nights) for q in quotes
+                          if q["total_fen"]*nights > stay_total]
+            candidates = [(q,new_total) for q,new_total in candidates if new_total <= request.budget_fen
+                          and abs(new_total-target) < abs(total-target)]
+            if candidates and not any(phrase in user_text for phrase in ("指定","已订","已预订","必须住","不住宿","无需住宿")):
+                quote, new_total = min(candidates,key=lambda pair:abs(pair[1]-target))
+                instruction += f"有来源的备选住宿为{quote['name']}，全员参考{quote['total_fen']/100:.2f}元/晚，优先围绕其位置重新安排路线和餐饮，实际价格须下单核对。"
+            try:
+                alternative = await service.generate(request, places, evidence, weather_notes=weather_notes,
+                    variant_instruction=instruction)
+                original_sites = {(a.kind,a.poi_id) for a in generated.value.activities if a.poi_id}
+                new_sites = {(a.kind,a.poi_id) for a in alternative.value.activities if a.poi_id}
+                if new_sites != original_sites and sum(item.amount_fen for item in alternative.value.budget_items) > total:
+                    generated = alternative
+            except ServiceError:
+                pass
     plan: Plan = generated.value
     landmark_warnings(plan, places, targets)
     if weather_warnings:
@@ -226,7 +267,11 @@ async def _generate_variants(count, generate_one, job_id) -> list[tuple[str, Pla
             raise result
     if retry_indices:
         retries = await asyncio.gather(
-            *(generate_one(styles[index]["instruction"]) for index in retry_indices),
+            *(generate_one(styles[index]["instruction"] + (
+                " 上一结果出现同日活动时段交叠，请按起止时间顺序重新安排全部用餐及景点，保留交通缓冲。"
+                if "Overlapping activities" in str(results[index]) else
+                " 上一方案总费用超出预算，请减少收费项目并逐项重新求和。"
+                if "Estimated expenses exceed" in str(results[index]) else "")) for index in retry_indices),
             return_exceptions=True,
         )
         for index, result in zip(retry_indices, retries, strict=True):

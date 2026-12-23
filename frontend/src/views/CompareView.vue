@@ -112,7 +112,7 @@ onUnmounted(() => controller?.abort())
 function planHigherExperience() {
   if (!trip.value || choosing.value) return
   const text = readDraft<string>('plan-job:' + String(route.params.jobId)) ?? ''
-  saveDraft('plan', { form: planForm(trip.value), text })
+  saveDraft('plan', { pending: true, form: planForm(trip.value), text })
   router.push({path:'/plan/new',query:{budget:'experience'}})
 }
 

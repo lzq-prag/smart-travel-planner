@@ -46,7 +46,7 @@ export function saveJobPreview(id: string, request: Schema['TripRequest'], optio
   } satisfies JobPreviewTicket)
 }
 
-export type PlanDraft = { form: ReturnType<typeof planForm>; text: string }
+export type PlanDraft = { form: ReturnType<typeof planForm>; text: string; pending: true }
 export type EditDraft = { revision: string; day: number; instruction: string; lockedKeys?: string[] }
 
 export function saveEditDraft(itinerary: string, draft: EditDraft) {

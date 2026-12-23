@@ -74,7 +74,7 @@ def budget_guidance(request: dict, system: str) -> dict:
         elif "预算偏好：优先提升体验" in preference:
             selected = presets[2]
         else:
-            selected = presets[1]
+            selected = ("balanced", 80, (40, 34, 15, 11))
 
     style, ratio, weights = selected
     cap = int(request["budget_fen"])

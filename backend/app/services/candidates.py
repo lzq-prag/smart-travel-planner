@@ -17,6 +17,7 @@ from app.adapters.maps import Place
 from app.config import load_settings
 from app.db import database_url
 from app.poi_store import upsert_places
+from app.services import hong_kong_places
 from app.observability import log_event
 
 DEFAULT_QUERIES = ("景点", "博物馆", "公园")
@@ -73,8 +74,13 @@ async def build_candidates(
     selected = list(merged.values())[:limit]
     if not selected:
         cached = await asyncio.to_thread(_cached_places, city_code, limit)
+        if city_code == "810000" and len(cached) < 4:
+            official = await hong_kong_places.fetch_places(settings, limit)
+            if official:
+                mapping = await asyncio.to_thread(upsert_places, official, provider=hong_kong_places.PROVIDER)
+                cached.extend(p.model_copy(update={"poi_id": mapping[p.poi_id]}) for p in official if p.poi_id in mapping)
         log_event("map_candidates", elapsed_ms=round((perf_counter()-started)*1000), candidates=len(cached), cache_fallback=True, daily_limit=daily_limit.is_set())
-        return cached
+        return list({p.poi_id:p for p in cached}.values())[:limit]
     log_event("map_candidates", elapsed_ms=round((perf_counter()-started)*1000), candidates=len(selected), cache_fallback=False)
     mapping = await asyncio.to_thread(upsert_places, selected)
     return [

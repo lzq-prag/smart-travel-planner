@@ -290,7 +290,7 @@ function edit() {
 
 function replan() {
   if (!revision.value) return
-  saveDraft('plan', { form: planForm(revision.value.request), text: instruction.value })
+  saveDraft('plan', { pending: true, form: planForm(revision.value.request), text: instruction.value })
   void router.push('/plan/new')
 }
 function exportFile(format: Schema['ExportRequest']['format']) {

@@ -1,0 +1,95 @@
+[
+  {
+    "id": "harbin_ritz",
+    "city_code": "230100",
+    "name": "哈尔滨富力丽思卡尔顿酒店",
+    "category": "stay",
+    "unit": "room_night",
+    "amount_fen": 244900,
+    "currency": "CNY",
+    "quote_kind": "historical_from",
+    "source_url": "https://www.klook.com/zh-CN/hotels/detail/659017-the-ritzcarlton-harbin/",
+    "source_name": "Klook 客路酒店页面检索快照",
+    "checked_on": "2026-12-23",
+    "conditions": "检索快照显示近30天最低参考房价，页面标记参考入住日2027-01-17。未验证本次出行日期、房型、是否含早餐、税费或实际库存，须重新询价。",
+    "poi_names": [
+      "哈尔滨富力丽思卡尔顿酒店"
+    ],
+    "address_terms": [
+      "友谊西路660号"
+    ],
+    "source_age_note": "搜索索引公开房价快照；直接打开页面时未显示该动态价格，不作为实时报价。"
+  },
+  {
+    "id": "harbin_songbei_shangrila",
+    "city_code": "230100",
+    "name": "哈尔滨松北香格里拉",
+    "category": "stay",
+    "unit": "room_night",
+    "amount_fen": 90930,
+    "currency": "CNY",
+    "quote_kind": "historical_from",
+    "source_url": "https://www.klook.com/zh-CN/hotels/detail/228993-shangrila-songbei-harbin/",
+    "source_name": "Klook 客路酒店页面检索快照",
+    "checked_on": "2026-12-23",
+    "conditions": "检索快照显示近30天最低参考房价，页面标记参考入住日2027-01-14。未验证本次出行日期、房型、是否含早餐、税费或实际库存，须重新询价。",
+    "poi_names": [
+      "哈尔滨松北香格里拉"
+    ],
+    "address_terms": [
+      "松北大道1号"
+    ],
+    "source_age_note": "搜索索引公开房价快照；直接打开页面时未显示该动态价格，不作为实时报价。"
+  },
+  {
+    "id": "harbin_ice_world_standard",
+    "city_code": "230100",
+    "name": "哈尔滨冰雪大世界标准成人票",
+    "category": "ticket",
+    "unit": "person",
+    "amount_fen": 32800,
+    "currency": "CNY",
+    "quote_kind": "published_ticket",
+    "source_url": "https://wlt.hlj.gov.cn/wlt/c114254/202612/c00_32004696.shtml",
+    "source_name": "黑龙江省文化和旅游厅",
+    "checked_on": "2026-12-23",
+    "conditions": "第二十八届冰雪大世界标准成人票12月24日起328元；12月16至23日酬宾价298元。仅2026–2027冰雪季参考，具体开放日、预约、优惠资格及实际成交价须核对。无指定日期按标准价预算。",
+    "poi_names": [
+      "哈尔滨冰雪大世界"
+    ],
+    "title_terms": [
+      "冰雪大世界"
+    ],
+    "season_months": [
+      12,
+      1,
+      2
+    ],
+    "reference_from": "2026-12-24"
+  },
+  {
+    "id": "harbin_snow_expo_standard",
+    "city_code": "230100",
+    "name": "第39届太阳岛雪博会标准票",
+    "category": "ticket",
+    "unit": "person",
+    "amount_fen": 19800,
+    "currency": "CNY",
+    "quote_kind": "published_ticket",
+    "source_url": "https://wlt.hlj.gov.cn/wlt/c114169/202612/c00_32000804.shtml",
+    "source_name": "黑龙江省文化和旅游厅",
+    "checked_on": "2026-12-23",
+    "conditions": "第39届太阳岛雪博会标准票198元，优待资格另行核验。仅当季冬游参考，具体开放、预约、日期及优惠须出发前核对。",
+    "poi_names": [
+      "太阳岛风景区-太阳岛雪博会"
+    ],
+    "title_terms": [
+      "雪博会"
+    ],
+    "season_months": [
+      12,
+      1,
+      2
+    ]
+  }
+]

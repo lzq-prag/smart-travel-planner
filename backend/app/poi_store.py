@@ -14,10 +14,10 @@ from app.db import database_url
 PROVIDER = "amap"
 
 
-def upsert_places(places: list[Place]) -> dict[str, str]:
+def upsert_places(places: list[Place], *, provider: str = PROVIDER) -> dict[str, str]:
     if not places:
         return {}
-    rows = [(uuid4(), PROVIDER, p.poi_id, p.city_code, p.name, p.address, p.lng, p.lat) for p in places]
+    rows = [(uuid4(), provider, p.poi_id, p.city_code, p.name, p.address, p.lng, p.lat) for p in places]
     provider_ids = [p.poi_id for p in places]
     with psycopg.connect(database_url()) as conn, conn.cursor() as cur:
         cur.executemany(
@@ -35,9 +35,18 @@ def upsert_places(places: list[Place]) -> dict[str, str]:
         )
         cur.execute(
             "select provider_poi_id, id from pois where provider = %s and provider_poi_id = any(%s) and city_code = %s",
-            (PROVIDER, provider_ids, places[0].city_code),
+            (provider, provider_ids, places[0].city_code),
         )
         return {provider_id: str(poi_uuid) for provider_id, poi_uuid in cur.fetchall()}
+
+
+def official_hk_ids(poi_ids: list[str]) -> set[str]:
+    if not poi_ids:
+        return set()
+    from app.services.hong_kong_places import PROVIDER as HK_PROVIDER
+    with psycopg.connect(database_url()) as conn, conn.cursor() as cur:
+        cur.execute("select id from pois where provider=%s and id=any(%s::uuid[])", (HK_PROVIDER,poi_ids))
+        return {str(row[0]) for row in cur.fetchall()}
 
 
 def provider_ids_for(poi_ids: list[str]) -> dict[str, str]:

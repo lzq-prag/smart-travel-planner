@@ -33,6 +33,9 @@ class PriceRecord(BaseModel):
     checked_on: date
     conditions: str
     poi_names: tuple[str, ...] = Field(min_length=1)
+    address_terms: tuple[str, ...] = ()
+    season_months: tuple[int, ...] = ()
+    reference_from: date | None = None
     source_date: date | None = None
     source_age_note: str = ""
     planning_enabled: bool = True
@@ -66,6 +69,8 @@ class PriceRecord(BaseModel):
             raise ValueError("Ticket must identify the purchased product")
         if not self.conditions or not self.source_name:
             raise ValueError("Price provenance and conditions are required")
+        if any(month not in range(1,13) for month in self.season_months):
+            raise ValueError("Invalid season month")
         if any(day not in range(7) for day in self.weekdays):
             raise ValueError("Invalid weekday")
         return self
@@ -100,7 +105,8 @@ def active_records(city_code: str, today: date | None = None) -> tuple[PriceReco
 
 def matches(record: PriceRecord, place: Place) -> bool:
     return place.city_code == record.city_code and normalize(place.name) in {
-        normalize(name) for name in record.poi_names}
+        normalize(name) for name in record.poi_names} and (
+            not record.address_terms or any(normalize(term) in normalize(place.address) for term in record.address_terms))
 
 
 def catalog_places(city_code: str) -> list[Place]:
@@ -125,6 +131,11 @@ def catalog_places(city_code: str) -> list[Place]:
 def evidence_for(request: TripRequest, places: list[Place], *, today: date | None = None) -> dict[str, dict]:
     evidence = {}
     for record in active_records(request.city_code, today):
+        trip_dates = [(request.start_date or today or date.today()) + timedelta(days=offset) for offset in range(request.days)]
+        if record.season_months and not any(day.month in record.season_months for day in trip_dates):
+            continue
+        if request.start_date and record.reference_from and all(day < record.reference_from for day in trip_dates):
+            continue
         matched = [p for p in places if matches(record, p)]
         if len(matched) != 1:
             continue
@@ -167,7 +178,13 @@ def prompt_quotes(evidence: dict, poi_aliases: dict[str, str], request: dict,
             continue
         if quote["total_fen"] <= request["budget_fen"]:
             bucket = "breakfast" if quote["meal_slot"] == "breakfast" else category
-            ranked.setdefault(bucket, []).append((abs(target[category]-quote["total_fen"]), alias))
+            score = abs(target[category]-quote["total_fen"])
+            if category == "stay" and guidance["style"] == "balanced" and request["days"] > 1:
+                nights = request["days"]-1
+                available = room_budget + guidance["unallocated_reserve_fen"] // nights
+                if room_budget <= quote["total_fen"] <= available:
+                    score -= request["budget_fen"]
+            ranked.setdefault(bucket, []).append((score, alias))
     recommended = {category: [alias for _, alias in sorted(items)[:4 if category == "food" else 3]]
                    for category, items in ranked.items()}
     selected = {alias for aliases in recommended.values() for alias in aliases}
@@ -184,6 +201,11 @@ def _eligible(quote: dict, activity, request: TripRequest) -> bool:
     if quote["category"] == "stay":
         return activity.day_index < request.days
     if quote["category"] == "ticket":
+        day = (request.start_date or date.today()) + timedelta(days=activity.day_index-1)
+        if quote.get("season_months") and day.month not in quote["season_months"]:
+            return False
+        if request.start_date and quote.get("reference_from") and day < date.fromisoformat(quote["reference_from"]):
+            return False
         return any(term in activity.title for term in quote["title_terms"])
     if quote["weekdays"]:
         if request.start_date is None or (request.start_date + timedelta(days=activity.day_index-1)).weekday() not in quote["weekdays"]:

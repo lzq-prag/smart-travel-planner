@@ -35,7 +35,7 @@ def generate(rows):
             assert "轻松" in system and payload["weather"] == ["小雨"]
             assert payload["places"]["P1"]["name"] == "公园"
             assert payload["evidence"] == {"G1": ["厦门", "风景"]}
-            assert "参考总额65000分" in system
+            assert "参考总额80000分" in system
             assert "long-id" not in user
             return StructuredResult(schema.model_validate_json(json.dumps(rows), strict=True), ())
 
@@ -163,3 +163,12 @@ def test_requested_landmark_warning_distinguishes_missing_candidate_and_omission
     generation.landmark_warnings(plan, [place], targets)
     assert any("上下杭" in warning and "已获得同城候选" in warning for warning in plan.warnings)
     assert any("闽江夜游" in warning and "未匹配" in warning for warning in plan.warnings)
+
+
+
+def test_overlap_repair_hint_identifies_day_and_conflicting_time():
+    rows = sample()
+    rows["activities"][1][4:6] = ["10:00", "11:00"]
+    candidate = PlanRows.model_validate_json(json.dumps(rows), strict=True)
+    assert "第1天活动时段重叠" in candidate.repair_hint()
+    assert "10:00" in candidate.repair_hint()

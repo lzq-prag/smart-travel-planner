@@ -98,7 +98,7 @@ def write_plan(cur, revision_id: str, plan: Plan, evidence: dict, request: TripR
                          q["category"] == item.category and q["total_fen"] == item.amount_fen and
                          (request is None or _eligible(q, activity, request))), None)
         basis = item.basis
-        if item.amount_fen > 0 and not snapshot and any(meta["source_type"] == "web" for meta in evidence.values()):
+        if item.amount_fen > 0 and not snapshot and request is not None:
             basis = "预算参考（非实时报价）：" + basis if not basis.startswith("预算参考（非实时报价）：") else basis
         cur.execute(
             """insert into budget_items (id, revision_id, activity_id, day_index, category, amount_fen, basis, source_snapshot)

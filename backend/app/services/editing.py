@@ -12,6 +12,8 @@ from app.config import load_settings
 from app.adapters.dashscope import DashScopeAdapter
 from app.services.ai import TravelAIService
 from app.services.candidates import build_candidates
+from app.services import hong_kong_places
+from app.poi_store import official_hk_ids
 from app.services.place_photos import enrich_photos
 from app.services.retrieval import retrieve
 from app.services.generation import _has_guides
@@ -54,9 +56,11 @@ async def run_edit(payload: dict, on_stage, owner_user_id: str, *, job_id: str, 
     places = list({place.poi_id: place for place in [*candidates, *base_places]}.values())
 
     evidence = await asyncio.to_thread(revision_store.evidence_of_revision, base_revision_id)
+    official = await asyncio.to_thread(official_hk_ids, [p.poi_id for p in places]) if request.city_code == "810000" else set()
     for place in places:
         evidence.setdefault(place.poi_id, {"source_type": "map", "title": place.name,
-                                           "snippet": place.address, "source_url": None})
+            "snippet": f"{hong_kong_places.SOURCE_NAME}：{place.address}" if place.poi_id in official else place.address,
+            "source_url": hong_kong_places.SOURCE_URL if place.poi_id in official else None})
     chunks = None
     if await asyncio.to_thread(_has_guides, request.city_code):
         try:

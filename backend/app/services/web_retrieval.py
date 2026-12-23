@@ -84,14 +84,14 @@ def sourced_evidence(data: dict) -> dict:
 
 
 async def retrieve_web(settings: Settings, request: TripRequest, city_name: str) -> tuple[dict, list[str]]:
-    key = (request.city_code, request.start_date, request.days, tuple(sorted(request.preferences)), request.notes)
+    key = (request.city_code, request.start_date, request.days, request.people, request.budget_fen, tuple(sorted(request.preferences)), request.notes)
     cached = _cache.get(key)
     if cached and cached[0] > monotonic():
         log_event("web_retrieval", cache_hit=True, elapsed_ms=0, sources=len(cached[1]))
         return cached[1], []
     started = perf_counter()
-    prompt = (f"目的地：{city_name}，日期：{request.start_date or '未指定'}，行程{request.days}天，偏好：{request.preferences}，补充需求：{request.notes}。"
-              "只检索该目的地的景点开放/门票、特色餐饮、住宿、公共交通及近期变化。优先官方来源和明确日期；"
+    prompt = (f"目的地：{city_name}，日期：{request.start_date or '未指定'}，行程{request.days}天、{request.people}人，全员人民币预算{request.budget_fen/100:.0f}元，偏好：{request.preferences}，补充需求：{request.notes}。"
+              "只检索该目的地的景点开放/门票、特色餐饮、住宿、公共交通及近期变化。优先官方来源和明确日期；按预算优先检索相符档次的住宿间夜价、特色餐饮人均价及特色体验票价；"
               "价格保持原币和单位，不在摘要自行换算。若来源明确价格，另填 amount_minor（原币最小单位整数）、currency（CNY/HKD/MOP/TWD）、unit。"
               "如缺少可靠资料省略该事实。每条摘要只对应一个实际搜索结果的 index，"
               "只写来源中明确出现的事实，保留日期、币种、价格单位及适用条件，禁止自行估价、虚构评分。"

@@ -12,17 +12,19 @@ const router = useRouter(), submitJob = submission()
 const spending = ref(useRoute().query.budget === 'experience' ? '优先提升体验' : '均衡消费')
 const alternatives = ref<1 | 2 | 3>(1)
 const allocation = computed(() => {
-  const weights = alternatives.value === 1 && spending.value === '尽量省钱' ? [30,35,15,10,10] : alternatives.value === 1 && spending.value === '优先提升体验' ? [42,28,10,15,5] : [35,30,15,12,8]
+  const weights = alternatives.value === 1 && spending.value === '尽量省钱' ? [16,18,6,5,55] : alternatives.value === 1 && spending.value === '优先提升体验' ? [36,28,8,13,15] : alternatives.value === 1 ? [32,27,9,12,20] : [35,30,15,12,8]
   return ['住宿','餐饮','市内交通','门票体验','机动预留'].map((label,i)=>({label,percent:weights[i]!, color:['#b59656','#e28c50','#3e92c9','#279b83','#a6afbc'][i]}))
 })
 const cities = ref<Schema['CityView'][]>([])
 const destinationSearch = ref('')
-const draft = readDraft<PlanDraft>('plan')
+const start = useRoute().query.from === 'home' ? takeTrip() : undefined
+const saved = start ? undefined : readDraft<PlanDraft>('plan')
+const draft = saved?.pending ? saved : undefined
 const form = reactive({ ...planForm(), ...draft?.form })
 const text = ref(draft?.text ?? ''), busy = ref(false), error = ref(''), hints = ref<string[]>([])
-watch([form, text], () => saveDraft('plan', { form, text: text.value }), { flush: 'sync' })
-const start = useRoute().query.from === 'home' ? takeTrip() : undefined
+watch([form, text], () => saveDraft('plan', { form, text: text.value, pending: true }), { flush: 'sync' })
 if (start) {
+  saveDraft('plan', null)
   if (start.city) form.city = start.city
   if (start.people) form.people = start.people
   if (start.date) form.date = start.date
@@ -127,6 +129,7 @@ function generate() {
     const id = await submitJob('/itineraries/generate', body)
     saveDraft('plan-job:' + id, text.value)
     saveJobPreview(id, request, {count: body.alternatives ?? 1})
+    saveDraft('plan', null)
     await router.push('/jobs/' + id)
   }).finally(() => { generating.value = false })
 }

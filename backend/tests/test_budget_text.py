@@ -43,3 +43,12 @@ def test_category_targets_are_allocation_not_prices():
     assert preferred["recommended_total_fen"] == 425000
     assert preferred["category_targets_fen"]["stay"] == 0
     assert sum(preferred["category_targets_fen"].values()) == 425000
+
+
+
+def test_balanced_single_plan_uses_larger_reference_allocation():
+    from app.budget_text import budget_guidance
+    guide = budget_guidance({"budget_fen":500000,"days":2,"people":2}, "")
+    assert guide["recommended_total_fen"] == 400000
+    assert guide["stay_nightly_all_rooms_fen"] == 160000
+    assert guide["unallocated_reserve_fen"] == 100000

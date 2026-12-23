@@ -128,3 +128,20 @@ def test_edit_budget_mapping_requests_repair():
     assert "类别不匹配" in result.repair_hint()
     result.plan.budget_items[0].category = "food"
     assert result.repair_hint() is None
+
+
+
+def test_harbin_balanced_source_recommendation_and_seasonal_filter():
+    records = load_catalog("230100")
+    places = [Place(poi_id=r.id,city_code="230100",name=r.poi_names[0],address=r.address_terms[0] if r.address_terms else "",
+                    lng=126.5,lat=45.8) for r in records]
+    request = TripRequest(city_code="230100",days=2,people=2,budget_fen=500000)
+    winter = date(2026,12,23)
+    evidence = evidence_for(request,places,today=winter)
+    guidance = budget_guidance(request.model_dump(),"")
+    rows, recommended = prompt_quotes(evidence,{p.poi_id:f"P{i}" for i,p in enumerate(places,1)},request.model_dump(),guidance)
+    assert rows[recommended["stay"][0]][1] == "哈尔滨富力丽思卡尔顿酒店"
+    assert {r[1] for r in rows.values() if r[2]=="ticket"} == {"哈尔滨冰雪大世界标准成人票", "第39届太阳岛雪博会标准票"}
+    summer_request = request.model_copy(update={"start_date":date(2027,7,1)})
+    summer = evidence_for(summer_request,places,today=winter)
+    assert all(e["price_quote"]["category"] != "ticket" for e in summer.values())

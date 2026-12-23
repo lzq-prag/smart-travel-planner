@@ -71,3 +71,12 @@ def test_unknown_destination_alias_resolves_without_invented_code(monkeypatch):
     assert result.value.fields.city_code == "440100"
     assert not result.value.missing_fields
     resolve.assert_awaited_once_with("广州市")
+
+
+
+def test_hong_kong_official_data_filters_invalid_coordinates():
+    from app.services.hong_kong_places import parse_attractions
+    source = '景点,地址,经纬度坐标\n星光大道,九龙尖沙咀,"22.29305N, 114.17435E"\n无坐标,地址,-\n外地,地址,"39.9N, 116.4E"'
+    result = parse_attractions(source)
+    assert len(result) == 1 and result[0].city_code == "810000"
+    assert result[0].lng == 114.17435 and result[0].lat == 22.29305
