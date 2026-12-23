@@ -1,0 +1,717 @@
+[
+  {
+    "id": "hotel_tituo",
+    "city_code": "350100",
+    "name": "福州踢跎智慧酒店（东街口三坊七巷店）",
+    "category": "stay",
+    "unit": "room_night",
+    "amount_fen": 19686,
+    "currency": "CNY",
+    "quote_kind": "historical_from",
+    "source_url": "https://hk.trip.com/hotels/fuzhou-hotels-list-258/zone12636/?locale=zh_hk",
+    "source_name": "Trip.com 酒店列表",
+    "checked_on": "2026-12-20",
+    "conditions": "网页为旧快照（约10个月前），港元起价；按2026-12-18人民币中间价换算，仅历史预算参考。未指定入住日期、房型、是否含早及税费；需重新查询。",
+    "poi_names": [
+      "福州·踢跎智慧酒店(东街口三坊七巷店)",
+      "福州踢跎智慧酒店(东街口三坊七巷店)",
+      "踢跎智慧酒店(东街口三坊七巷店)"
+    ],
+    "original_amount_minor": 23000,
+    "original_currency": "HKD",
+    "fx_rate": "0.85591",
+    "fx_date": "2026-12-18",
+    "fx_source_url": "https://www.xinhuanet.com/20261218/9a971d18bf1a463ba22727f03f5428d5/c.html",
+    "source_age_note": "网页旧快照约10个月"
+  },
+  {
+    "id": "hotel_meiyuan",
+    "city_code": "350100",
+    "name": "梅园·悦竹酒店（福州三坊七巷店）",
+    "category": "stay",
+    "unit": "room_night",
+    "amount_fen": 26448,
+    "currency": "CNY",
+    "quote_kind": "historical_from",
+    "source_url": "https://hk.trip.com/hotels/fuzhou-hotels-list-258/zone12636/?locale=zh_hk",
+    "source_name": "Trip.com 酒店列表",
+    "checked_on": "2026-12-20",
+    "conditions": "网页为旧快照（约10个月前），港元起价；按2026-12-18人民币中间价换算，仅历史预算参考。未指定入住日期、房型、是否含早及税费；需重新查询。",
+    "poi_names": [
+      "悦竹酒店(福州三坊七巷店)",
+      "梅园·悦竹酒店(福州三坊七巷店)",
+      "梅园·悦竹酒店(三坊七巷店)"
+    ],
+    "original_amount_minor": 30900,
+    "original_currency": "HKD",
+    "fx_rate": "0.85591",
+    "fx_date": "2026-12-18",
+    "fx_source_url": "https://www.xinhuanet.com/20261218/9a971d18bf1a463ba22727f03f5428d5/c.html",
+    "source_age_note": "网页旧快照约10个月",
+    "secondary_source_url": "https://hotels.ctrip.com/hotels/436755.html"
+  },
+  {
+    "id": "hotel_metropolo",
+    "city_code": "350100",
+    "name": "锦江都城酒店（福州三坊七巷东街口店）",
+    "category": "stay",
+    "unit": "room_night",
+    "amount_fen": 33038,
+    "currency": "CNY",
+    "quote_kind": "historical_from",
+    "source_url": "https://hk.trip.com/hotels/fuzhou-hotels-list-258/zone12636/?locale=zh_hk",
+    "source_name": "Trip.com 酒店列表",
+    "checked_on": "2026-12-20",
+    "conditions": "网页为旧快照（约10个月前），港元起价；按2026-12-18人民币中间价换算，仅历史预算参考。未指定入住日期、房型、是否含早及税费；需重新查询。",
+    "poi_names": [
+      "锦江都城酒店(福州三坊七巷东街口店)",
+      "锦江都城酒店(三坊七巷东街口店)"
+    ],
+    "original_amount_minor": 38600,
+    "original_currency": "HKD",
+    "fx_rate": "0.85591",
+    "fx_date": "2026-12-18",
+    "fx_source_url": "https://www.xinhuanet.com/20261218/9a971d18bf1a463ba22727f03f5428d5/c.html",
+    "source_age_note": "网页旧快照约10个月"
+  },
+  {
+    "id": "hotel_yuehua",
+    "city_code": "350100",
+    "name": "福建外贸中心悦华酒店（三坊七巷店）",
+    "category": "stay",
+    "unit": "room_night",
+    "amount_fen": 45363,
+    "currency": "CNY",
+    "quote_kind": "historical_from",
+    "source_url": "https://hk.trip.com/hotels/fuzhou-hotels-list-258/zone12636/?locale=zh_hk",
+    "source_name": "Trip.com 酒店列表",
+    "checked_on": "2026-12-20",
+    "conditions": "网页为旧快照（约10个月前），港元起价；按2026-12-18人民币中间价换算，仅历史预算参考。未指定入住日期、房型、是否含早及税费；需重新查询。",
+    "poi_names": [
+      "福建外贸中心悦华酒店(三坊七巷店)"
+    ],
+    "original_amount_minor": 53000,
+    "original_currency": "HKD",
+    "fx_rate": "0.85591",
+    "fx_date": "2026-12-18",
+    "fx_source_url": "https://www.xinhuanet.com/20261218/9a971d18bf1a463ba22727f03f5428d5/c.html",
+    "source_age_note": "网页旧快照约10个月"
+  },
+  {
+    "id": "hotel_atour",
+    "city_code": "350100",
+    "name": "福州三坊七巷东街口地铁站亚朵酒店",
+    "category": "stay",
+    "unit": "room_night",
+    "amount_fen": 51183,
+    "currency": "CNY",
+    "quote_kind": "historical_from",
+    "source_url": "https://hk.trip.com/hotels/fuzhou-hotels-list-258/zone12636/?locale=zh_hk",
+    "source_name": "Trip.com 酒店列表",
+    "checked_on": "2026-12-20",
+    "conditions": "网页为旧快照（约10个月前），港元起价；按2026-12-18人民币中间价换算，仅历史预算参考。未指定入住日期、房型、是否含早及税费；需重新查询。",
+    "poi_names": [
+      "福州三坊七巷东街口地铁站亚朵酒店",
+      "亚朵酒店(福州三坊七巷东街口地铁站店)"
+    ],
+    "original_amount_minor": 59800,
+    "original_currency": "HKD",
+    "fx_rate": "0.85591",
+    "fx_date": "2026-12-18",
+    "fx_source_url": "https://www.xinhuanet.com/20261218/9a971d18bf1a463ba22727f03f5428d5/c.html",
+    "source_age_note": "网页旧快照约10个月"
+  },
+  {
+    "id": "hotel_tingtai",
+    "city_code": "350100",
+    "name": "臻庭酒店（福州烟台山店）",
+    "category": "stay",
+    "unit": "room_night",
+    "amount_fen": 49557,
+    "currency": "CNY",
+    "quote_kind": "historical_from",
+    "source_url": "https://hk.trip.com/hotels/fuzhou-hotels-list-258/zone12636/?locale=zh_hk",
+    "source_name": "Trip.com 酒店列表",
+    "checked_on": "2026-12-20",
+    "conditions": "网页为旧快照（约10个月前），港元起价；按2026-12-18人民币中间价换算，仅历史预算参考。未指定入住日期、房型、是否含早及税费；需重新查询。",
+    "poi_names": [
+      "臻庭酒店(福州烟台山店)"
+    ],
+    "original_amount_minor": 57900,
+    "original_currency": "HKD",
+    "fx_rate": "0.85591",
+    "fx_date": "2026-12-18",
+    "fx_source_url": "https://www.xinhuanet.com/20261218/9a971d18bf1a463ba22727f03f5428d5/c.html",
+    "source_age_note": "网页旧快照约10个月"
+  },
+  {
+    "id": "hotel_mindu",
+    "city_code": "350100",
+    "name": "闽都·ME酒店",
+    "category": "stay",
+    "unit": "room_night",
+    "amount_fen": 69414,
+    "currency": "CNY",
+    "quote_kind": "historical_from",
+    "source_url": "https://hk.trip.com/hotels/fuzhou-hotels-list-258/zone12636/?locale=zh_hk",
+    "source_name": "Trip.com 酒店列表",
+    "checked_on": "2026-12-20",
+    "conditions": "网页为旧快照（约10个月前），港元起价；按2026-12-18人民币中间价换算，仅历史预算参考。未指定入住日期、房型、是否含早及税费；需重新查询。",
+    "poi_names": [
+      "闽都·ME酒店",
+      "福州闽都ME酒店",
+      "闽都ME酒店"
+    ],
+    "original_amount_minor": 81100,
+    "original_currency": "HKD",
+    "fx_rate": "0.85591",
+    "fx_date": "2026-12-18",
+    "fx_source_url": "https://www.xinhuanet.com/20261218/9a971d18bf1a463ba22727f03f5428d5/c.html",
+    "source_age_note": "网页旧快照约10个月"
+  },
+  {
+    "id": "hotel_shangri",
+    "city_code": "350100",
+    "name": "福州香格里拉",
+    "category": "stay",
+    "unit": "room_night",
+    "amount_fen": 51600,
+    "currency": "CNY",
+    "quote_kind": "from",
+    "source_url": "https://www.shangri-la.com/cn/shangrila/city/fuzhou/",
+    "source_name": "香格里拉官网",
+    "checked_on": "2026-12-20",
+    "conditions": "新权南路9号；平均每晚起价，原页缓存约9个月；日期、房型、人数、税费及早餐均需询价。",
+    "poi_names": [
+      "福州香格里拉",
+      "福州香格里拉大酒店"
+    ],
+    "source_age_note": "网页旧快照约9个月"
+  },
+  {
+    "id": "hotel_shangri_member_breakfast",
+    "city_code": "350100",
+    "name": "福州香格里拉会员含早房价",
+    "category": "stay",
+    "unit": "room_night",
+    "amount_fen": 60000,
+    "currency": "CNY",
+    "quote_kind": "from",
+    "source_url": "https://www.shangri-la.com/cn/offer-detail/hotel/fuzhou/shangrila/rooms-suites/shangri-la-circle-exclusive-member-rate-with-breakfast/",
+    "source_name": "香格里拉酒店官网",
+    "checked_on": "2026-12-20",
+    "conditions": "会员专享，双人价含两份早餐；当前实际入住日期房价需重新查，起价未明确对应双人价。",
+    "poi_names": [
+      "福州香格里拉",
+      "福州香格里拉大酒店"
+    ],
+    "planning_enabled": false,
+    "source_age_note": "网页旧快照约9个月"
+  },
+  {
+    "id": "hotel_shangri_culture",
+    "city_code": "350100",
+    "name": "福州香格里拉文化美食套餐",
+    "category": "stay",
+    "unit": "room_night",
+    "amount_fen": 79800,
+    "currency": "CNY",
+    "quote_kind": "from",
+    "source_url": "https://www.shangri-la.com/cn/fuzhou/shangrila/offer-detail/rooms-suites/experience-the-unforgettable-time/",
+    "source_name": "香格里拉酒店官网",
+    "checked_on": "2026-12-20",
+    "conditions": "套餐起价；包含连住及特定体验条件，须确认完整适用条款、日期与房型，避免重复计费。",
+    "poi_names": [
+      "福州香格里拉"
+    ],
+    "planning_enabled": false,
+    "source_age_note": "网页旧快照约9个月"
+  },
+  {
+    "id": "hotel_siji_package",
+    "city_code": "350100",
+    "name": "福州四季悦城酒店两晚大床/双床套餐",
+    "category": "stay",
+    "unit": "room_package",
+    "amount_fen": 91800,
+    "currency": "CNY",
+    "quote_kind": "restricted",
+    "source_url": "https://www.smzdm.com/p/188044546/",
+    "source_name": "什么值得买转述飞猪促销",
+    "checked_on": "2026-12-20",
+    "conditions": "2026-12-21开售，入住2026-12-22至2027-03-31；提前预约，含双早及二选一权益，部分日期补差价。原销售页未核对，暂不参与估价。",
+    "poi_names": [
+      "福州三坊七巷四季悦城"
+    ],
+    "planning_enabled": false,
+    "source_date": "2026-12-18"
+  },
+  {
+    "id": "food_fishball",
+    "city_code": "350100",
+    "name": "永和鱼丸（南后街店）",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 2400,
+    "currency": "CNY",
+    "quote_kind": "platform_average",
+    "source_url": "https://gs.ctrip.com/html5/you/foods/poiAround/164/7824329-15923820-food.html",
+    "source_name": "携程美食公开人均消费",
+    "checked_on": "2026-12-20",
+    "conditions": "平台人均消费快照，非固定套餐或实时菜单价格，实际菜品和消费以门店为准。",
+    "poi_names": [
+      "永和鱼丸(三坊七巷店)",
+      "永和鱼丸(南后街店)"
+    ],
+    "meal_slot": "main",
+    "source_age_note": "网页旧快照约4个月"
+  },
+  {
+    "id": "food_lao",
+    "city_code": "350100",
+    "name": "老福洲（东街口三坊七巷店）",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 11000,
+    "currency": "CNY",
+    "quote_kind": "platform_average",
+    "source_url": "https://gs.ctrip.com/html5/you/foods/fooddetail/164/121705726.html",
+    "source_name": "携程美食公开人均消费",
+    "checked_on": "2026-12-20",
+    "conditions": "平台人均消费快照，非固定套餐或实时菜单价格，实际菜品和消费以门店为准。",
+    "poi_names": [
+      "老福洲三十年·福州风味(东街口三坊七巷店)",
+      "老福洲(东街口三坊七巷店)"
+    ],
+    "meal_slot": "main",
+    "source_age_note": "网页旧快照约9个月"
+  },
+  {
+    "id": "food_antailou",
+    "city_code": "350100",
+    "name": "安泰楼（三坊七巷闽菜地标店）",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 9800,
+    "currency": "CNY",
+    "quote_kind": "platform_average",
+    "source_url": "https://gs.ctrip.com/html5/you/foods/poiAround/164/7824329-15923820-food.html",
+    "source_name": "携程美食公开人均消费",
+    "checked_on": "2026-12-20",
+    "conditions": "平台人均消费快照，非固定套餐或实时菜单价格，实际菜品和消费以门店为准。",
+    "poi_names": [
+      "安泰楼酒家(三坊七巷店)",
+      "安泰楼(三坊七巷闽菜地标店)"
+    ],
+    "meal_slot": "main",
+    "source_age_note": "网页旧快照约4个月"
+  },
+  {
+    "id": "food_wenru",
+    "city_code": "350100",
+    "name": "文儒九号·闽菜馆（三坊七巷店）",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 31800,
+    "currency": "CNY",
+    "quote_kind": "platform_average",
+    "source_url": "https://gs.ctrip.com/html5/you/foods/poiAround/164/7824329-15923820-food.html",
+    "source_name": "携程美食公开人均消费",
+    "checked_on": "2026-12-20",
+    "conditions": "平台人均消费快照，非固定套餐或实时菜单价格，实际菜品和消费以门店为准。",
+    "poi_names": [
+      "文儒九号·闽菜馆",
+      "文儒九号·闽菜馆(三坊七巷店)"
+    ],
+    "meal_slot": "main",
+    "source_age_note": "网页旧快照约4个月"
+  },
+  {
+    "id": "food_hexie",
+    "city_code": "350100",
+    "name": "和谐苑·非遗佛跳墙·福建菜",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 30800,
+    "currency": "CNY",
+    "quote_kind": "platform_average",
+    "source_url": "https://gs.ctrip.com/html5/you/foods/poiAround/164/7824329-15923820-food.html",
+    "source_name": "携程美食公开人均消费",
+    "checked_on": "2026-12-20",
+    "conditions": "平台人均消费快照，非固定套餐或实时菜单价格，实际菜品和消费以门店为准。",
+    "poi_names": [
+      "和谐苑·非遗佛跳墙示范基地",
+      "和谐苑·非遗佛跳墙·福建菜"
+    ],
+    "meal_slot": "main",
+    "source_age_note": "网页旧快照约4个月"
+  },
+  {
+    "id": "food_yonghehui",
+    "city_code": "350100",
+    "name": "雍和会海鲜姿造（三坊七巷店）",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 24800,
+    "currency": "CNY",
+    "quote_kind": "platform_average",
+    "source_url": "https://gs.ctrip.com/html5/you/foods/poiAround/164/7824329-15923820-food.html",
+    "source_name": "携程美食公开人均消费",
+    "checked_on": "2026-12-20",
+    "conditions": "平台人均消费快照，非固定套餐或实时菜单价格，实际菜品和消费以门店为准。",
+    "poi_names": [
+      "雍和会海鲜姿造(三坊七巷店)"
+    ],
+    "meal_slot": "main",
+    "source_age_note": "网页旧快照约4个月"
+  },
+  {
+    "id": "food_laozao",
+    "city_code": "350100",
+    "name": "叶家花生汤（安福新村店）",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 1200,
+    "currency": "CNY",
+    "quote_kind": "platform_average",
+    "source_url": "https://gs.ctrip.com/html5/you/foods/poiAround/164/7824329-15923820-food.html",
+    "source_name": "携程美食公开人均消费",
+    "checked_on": "2026-12-20",
+    "conditions": "平台人均消费快照，非固定套餐或实时菜单价格，实际菜品和消费以门店为准。",
+    "poi_names": [
+      "叶家花生汤(安福新村店)"
+    ],
+    "meal_slot": "breakfast",
+    "source_age_note": "网页旧快照约4个月"
+  },
+  {
+    "id": "food_houjie",
+    "city_code": "350100",
+    "name": "后街捞化",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 2800,
+    "currency": "CNY",
+    "quote_kind": "platform_average",
+    "source_url": "https://gs.ctrip.com/html5/you/foods/poiAround/164/7824329-15923820-food.html",
+    "source_name": "携程美食公开人均消费",
+    "checked_on": "2026-12-20",
+    "conditions": "平台人均消费快照，非固定套餐或实时菜单价格，实际菜品和消费以门店为准。",
+    "poi_names": [
+      "后街捞化"
+    ],
+    "meal_slot": "main",
+    "source_age_note": "网页旧快照约4个月"
+  },
+  {
+    "id": "food_tongli",
+    "city_code": "350100",
+    "name": "同利肉燕老铺（三坊七巷店）",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 2400,
+    "currency": "CNY",
+    "quote_kind": "platform_average",
+    "source_url": "https://gs.ctrip.com/html5/you/foods/poiAround/164/7824329-15923820-food.html",
+    "source_name": "携程美食公开人均消费",
+    "checked_on": "2026-12-20",
+    "conditions": "平台人均消费快照，非固定套餐或实时菜单价格，实际菜品和消费以门店为准。",
+    "poi_names": [
+      "同利·肉燕(福州三坊七巷店)",
+      "同利肉燕老铺(三坊七巷店)"
+    ],
+    "meal_slot": "main",
+    "source_age_note": "网页旧快照约4个月",
+    "secondary_source_url": "https://www.fzsfqx.com.cn/merchant/6122/4c045258.html"
+  },
+  {
+    "id": "food_yongan",
+    "city_code": "350100",
+    "name": "永安风味小吃（通湖路店）",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 7600,
+    "currency": "CNY",
+    "quote_kind": "platform_average",
+    "source_url": "https://gs.ctrip.com/html5/you/foods/poiAround/164/7824329-15923820-food.html",
+    "source_name": "携程美食公开人均消费",
+    "checked_on": "2026-12-20",
+    "conditions": "平台人均消费快照，非固定套餐或实时菜单价格，实际菜品和消费以门店为准。",
+    "poi_names": [
+      "永安风味小吃(珍昌号)通湖路店",
+      "永安风味小吃(通湖路店)"
+    ],
+    "meal_slot": "main",
+    "source_age_note": "网页旧快照约4个月"
+  },
+  {
+    "id": "food_shangri_breakfast",
+    "city_code": "350100",
+    "name": "福州香格里拉大堂酒廊自助早餐",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 14000,
+    "currency": "CNY",
+    "quote_kind": "published_menu",
+    "source_url": "https://www.shangri-la.com/cn/fuzhou/shangrila/dining/bars-lounges/lobby-lounge/",
+    "source_name": "香格里拉官网",
+    "checked_on": "2026-12-20",
+    "conditions": "仅自助早餐，含服务费与税；随时令主题调整，房费含早餐时勿重复计费。",
+    "poi_names": [
+      "香格里拉大堂酒廊(福州香格里拉中心店)"
+    ],
+    "meal_slot": "breakfast",
+    "source_age_note": "网页旧快照约4个月"
+  },
+  {
+    "id": "food_shangri_lunch",
+    "city_code": "350100",
+    "name": "福州香格里拉大堂酒廊周末自助午餐",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 28800,
+    "currency": "CNY",
+    "quote_kind": "published_menu",
+    "source_url": "https://www.shangri-la.com/cn/fuzhou/shangrila/dining/bars-lounges/lobby-lounge/",
+    "source_name": "香格里拉官网",
+    "checked_on": "2026-12-20",
+    "conditions": "仅周六周日午餐，含服务费与税；时令主题可能调整。",
+    "poi_names": [
+      "香格里拉大堂酒廊(福州香格里拉中心店)"
+    ],
+    "meal_slot": "lunch",
+    "weekdays": [
+      5,
+      6
+    ],
+    "source_age_note": "网页旧快照约4个月"
+  },
+  {
+    "id": "food_manxin_breakfast",
+    "city_code": "350100",
+    "name": "福州三坊七巷漫心酒店自助早餐",
+    "category": "food",
+    "unit": "person",
+    "amount_fen": 6800,
+    "currency": "CNY",
+    "quote_kind": "published_menu",
+    "source_url": "https://hotels.ctrip.com/hotels/55235698.html",
+    "source_name": "携程酒店政策页",
+    "checked_on": "2026-12-20",
+    "conditions": "成人额外早餐；仅酒店确认可用餐时、07:00-10:30；已含早不得重复计费。",
+    "poi_names": [
+      "福州三坊七巷漫心酒店"
+    ],
+    "meal_slot": "breakfast",
+    "planning_enabled": false,
+    "source_age_note": "网页旧快照约4个月"
+  },
+  {
+    "id": "ticket_sanfang",
+    "city_code": "350100",
+    "name": "三坊七巷收费场馆联票",
+    "category": "ticket",
+    "unit": "person",
+    "amount_fen": 7000,
+    "currency": "CNY",
+    "quote_kind": "published_ticket",
+    "source_url": "https://fzsfqx.com.cn/",
+    "source_name": "福州三坊七巷官方网站票务信息",
+    "checked_on": "2026-12-20",
+    "conditions": "普通全价票每人次；街区漫步无需购买该票；联票与包含的单票不可重复计费，优惠资格和开放时间现场核查。",
+    "poi_names": [
+      "三坊七巷"
+    ],
+    "title_terms": [
+      "联票"
+    ],
+    "exclusive_group": "sanfang",
+    "source_age_note": "原页当日抓取"
+  },
+  {
+    "id": "ticket_yanfu",
+    "city_code": "350100",
+    "name": "严复故居",
+    "category": "ticket",
+    "unit": "person",
+    "amount_fen": 1500,
+    "currency": "CNY",
+    "quote_kind": "published_ticket",
+    "source_url": "https://fzsfqx.com.cn/",
+    "source_name": "福州三坊七巷官方网站票务信息",
+    "checked_on": "2026-12-20",
+    "conditions": "普通全价票每人次；街区漫步无需购买该票；联票与包含的单票不可重复计费，优惠资格和开放时间现场核查。",
+    "poi_names": [
+      "三坊七巷-严复故居",
+      "严复故居"
+    ],
+    "title_terms": [
+      "严复故居"
+    ],
+    "exclusive_group": "sanfang",
+    "source_age_note": "原页当日抓取"
+  },
+  {
+    "id": "ticket_xiaohuang",
+    "city_code": "350100",
+    "name": "小黄楼",
+    "category": "ticket",
+    "unit": "person",
+    "amount_fen": 2000,
+    "currency": "CNY",
+    "quote_kind": "published_ticket",
+    "source_url": "https://fzsfqx.com.cn/",
+    "source_name": "福州三坊七巷官方网站票务信息",
+    "checked_on": "2026-12-20",
+    "conditions": "普通全价票每人次；街区漫步无需购买该票；联票与包含的单票不可重复计费，优惠资格和开放时间现场核查。",
+    "poi_names": [
+      "小黄楼",
+      "三坊七巷-小黄楼"
+    ],
+    "title_terms": [
+      "小黄楼"
+    ],
+    "exclusive_group": "sanfang",
+    "source_age_note": "原页当日抓取"
+  },
+  {
+    "id": "ticket_xieshui",
+    "city_code": "350100",
+    "name": "水榭戏台",
+    "category": "ticket",
+    "unit": "person",
+    "amount_fen": 2000,
+    "currency": "CNY",
+    "quote_kind": "published_ticket",
+    "source_url": "https://fzsfqx.com.cn/",
+    "source_name": "福州三坊七巷官方网站票务信息",
+    "checked_on": "2026-12-20",
+    "conditions": "普通全价票每人次；街区漫步无需购买该票；联票与包含的单票不可重复计费，优惠资格和开放时间现场核查。",
+    "poi_names": [
+      "水榭戏台",
+      "三坊七巷-水榭戏台"
+    ],
+    "title_terms": [
+      "水榭戏台"
+    ],
+    "exclusive_group": "sanfang",
+    "source_age_note": "原页当日抓取"
+  },
+  {
+    "id": "ticket_guo",
+    "city_code": "350100",
+    "name": "郭柏荫故居",
+    "category": "ticket",
+    "unit": "person",
+    "amount_fen": 1000,
+    "currency": "CNY",
+    "quote_kind": "published_ticket",
+    "source_url": "https://fzsfqx.com.cn/",
+    "source_name": "福州三坊七巷官方网站票务信息",
+    "checked_on": "2026-12-20",
+    "conditions": "普通全价票每人次；街区漫步无需购买该票；联票与包含的单票不可重复计费，优惠资格和开放时间现场核查。",
+    "poi_names": [
+      "郭柏荫故居",
+      "三坊七巷-郭柏荫故居"
+    ],
+    "title_terms": [
+      "郭柏荫故居"
+    ],
+    "exclusive_group": "sanfang",
+    "source_age_note": "原页当日抓取"
+  },
+  {
+    "id": "ticket_liu",
+    "city_code": "350100",
+    "name": "刘家大院",
+    "category": "ticket",
+    "unit": "person",
+    "amount_fen": 1000,
+    "currency": "CNY",
+    "quote_kind": "published_ticket",
+    "source_url": "https://fzsfqx.com.cn/",
+    "source_name": "福州三坊七巷官方网站票务信息",
+    "checked_on": "2026-12-20",
+    "conditions": "普通全价票每人次；街区漫步无需购买该票；联票与包含的单票不可重复计费，优惠资格和开放时间现场核查。",
+    "poi_names": [
+      "刘家大院",
+      "三坊七巷-刘家大院"
+    ],
+    "title_terms": [
+      "刘家大院"
+    ],
+    "exclusive_group": "sanfang",
+    "source_age_note": "原页当日抓取"
+  },
+  {
+    "id": "ticket_cruise_classic",
+    "city_code": "350100",
+    "name": "闽江经典夜游成人票",
+    "category": "ticket",
+    "unit": "person",
+    "amount_fen": 12800,
+    "currency": "CNY",
+    "quote_kind": "historical_regular",
+    "source_url": "https://www.fjdaily.com/app/content/2026-02/28/content_3928845.html",
+    "source_name": "福建省文化和旅游厅文旅生活指南（福建日报）",
+    "checked_on": "2026-12-20",
+    "conditions": "2026年3月活动公布原价，并与2025-03-25本地宝成人票口径相同。非现行成交价；台江码头航班、票量及价格需核对。仅有沿岸散步不收费。",
+    "poi_names": [
+      "闽江夜游"
+    ],
+    "source_date": "2026-02-28",
+    "secondary_source_url": "https://fz.bendibao.com/tour/2020930/55124.shtm",
+    "title_terms": [
+      "经典夜游",
+      "经典闽江夜游",
+      "闽江夜游经典"
+    ],
+    "exclusive_group": "minjiang_cruise"
+  },
+  {
+    "id": "ticket_cruise_premium",
+    "city_code": "350100",
+    "name": "闽江高端新能源夜游成人票",
+    "category": "ticket",
+    "unit": "person",
+    "amount_fen": 15800,
+    "currency": "CNY",
+    "quote_kind": "historical_regular",
+    "source_url": "https://www.fjdaily.com/app/content/2026-02/28/content_3928845.html",
+    "source_name": "福建省文化和旅游厅文旅生活指南（福建日报）",
+    "checked_on": "2026-12-20",
+    "conditions": "2026年3月活动公布原价，并与2025-03-25本地宝成人票口径相同。非现行成交价；台江码头航班、票量及价格需核对。仅有沿岸散步不收费。",
+    "poi_names": [
+      "闽江夜游"
+    ],
+    "source_date": "2026-02-28",
+    "secondary_source_url": "https://fz.bendibao.com/tour/2020930/55124.shtm",
+    "title_terms": [
+      "高端新能源",
+      "新能源夜游"
+    ],
+    "exclusive_group": "minjiang_cruise"
+  },
+  {
+    "id": "ticket_shipyard",
+    "city_code": "350100",
+    "name": "《最忆船政》普通席",
+    "category": "ticket",
+    "unit": "person",
+    "amount_fen": 25800,
+    "currency": "CNY",
+    "quote_kind": "historical_regular",
+    "source_url": "https://zx.fuzhou.gov.cn/zz/csfz/fzdt/202606/t20260610_5332521.htm",
+    "source_name": "福州市政协转载福州晚报",
+    "checked_on": "2026-12-20",
+    "conditions": "2026-06-10普通席原价；考生优惠已过期。需查实际演出日期与余票，马尾较远。",
+    "poi_names": [
+      "最忆船政·剧场"
+    ],
+    "source_date": "2026-06-10",
+    "secondary_source_url": "https://www.fuzhou.gov.cn/zwgk/gzdt/rcyw/202508/t20250810_5059616.htm",
+    "title_terms": [
+      "最忆船政"
+    ]
+  }
+]

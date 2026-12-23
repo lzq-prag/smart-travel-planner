@@ -1,0 +1,1759 @@
+openapi: 3.1.0
+info:
+  title: 智能旅行规划系统 API
+  version: 0.4.0
+  description: |
+    《智能旅行规划系统需求与设计文档》V0.4 的接口契约（对应第八节）。
+
+    约定：前缀 /api/v1；JSON 使用 snake_case；id 为 UUID；时间为 ISO 8601；
+    金额为整数分；日期为 YYYY-MM-DD；城市码为 6 位数字。
+
+    除 GET /health、GET /auth/csrf、POST /auth/register、POST /auth/login 外，全部接口需要
+    有效会话 Cookie（会话 30 天，服务端只保存令牌摘要）。
+
+    所有 POST/DELETE 请求（包括注册和登录）须带 X-CSRF-Token，并校验 Origin。
+    GET /auth/csrf 下发 Token；认证变化后重新获取。403 返回 CSRF_REJECTED。
+    内部 city_code 为六位市级行政区划码，对应高德市级 adcode，不能与 citycode 混用。
+
+    本文件是前后端并行开发的唯一契约。实现后以本文件为准，任何新增字段或
+    错误码先改本文件，再改代码与文档。
+servers:
+  - url: http://127.0.0.1:8000/api/v1
+    description: 本机开发
+security:
+  - sessionCookie: []
+tags:
+  - name: auth
+    description: 账号与会话（F00）
+  - name: planning
+    description: 需求解析与行程生成（F01、F03、F04）
+  - name: jobs
+    description: 异步任务
+  - name: itineraries
+    description: 行程、版本与修改（F04、F06、F08）
+  - name: exports
+    description: 导出（F09）
+  - name: shares
+    description: 已确认行程版本的只读分享
+  - name: meta
+    description: 城市与健康检查
+
+paths:
+  /auth/csrf:
+    get:
+      tags: [auth]
+      summary: 获取 CSRF Token（匿名及登录后均可）
+      security: []
+      description: |
+        响应与 Cookie 均禁止缓存。设置 HttpOnly、SameSite=Lax、Path=/ 的 csrf Cookie，
+        HTTPS 启用 Secure。Token 与当前会话绑定；匿名时绑定随机匿名凭证。
+        注册、登录后及登出后必须重新获取；不在 URL 或日志中传递 Token。
+      responses:
+        '200':
+          description: Token 已下发，Cache-Control 为 no-store
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/CsrfResponse'
+
+  /auth/password:
+    post:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      tags: [auth]
+      summary: 修改密码并撤销全部会话
+      description: |
+        验证 current_password；new_password 遵循注册规则。密码更新与全部会话撤销
+        在同一事务完成，清除当前 session/CSRF Cookie，前端返回登录页。
+        错误旧密码返回 AUTH_FAILED，按账号和来源限流；已受理任务提交结果前重验会话。
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ChangePasswordRequest'
+      responses:
+        '403':
+          description: CSRF Token 或来源校验失败（CSRF_REJECTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '204':
+          description: 密码已更新、全部会话已撤销，清除当前 Cookie
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+        '401':
+          description: AUTH_FAILED（旧密码错误）或 AUTH_REQUIRED / SESSION_EXPIRED
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '422':
+          description: WEAK_PASSWORD 或 VALIDATION_ERROR
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /auth/register:
+    post:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      tags: [auth]
+      summary: 注册账号
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/RegisterRequest'
+      responses:
+        '403':
+          description: CSRF Token 或来源校验失败（CSRF_REJECTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '201':
+          description: 注册成功，返回账号资料，清除当前浏览器的会话与 CSRF Cookie。随后须通过登录接口建立会话。
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+              description: 清除 session、csrf、csrf_anon Cookie
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '409':
+          $ref: '#/components/responses/UsernameTaken'
+        '422':
+          $ref: '#/components/responses/WeakPassword'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /auth/login:
+    post:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      tags: [auth]
+      summary: 登录
+      security: []
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/LoginRequest'
+      responses:
+        '403':
+          description: CSRF Token 或来源校验失败（CSRF_REJECTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '200':
+          description: 登录成功，已写入会话 Cookie
+          headers:
+            Set-Cookie:
+              schema: { type: string }
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/AuthFailed'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+
+  /auth/logout:
+    post:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      tags: [auth]
+      summary: 登出并撤销当前会话
+      responses:
+        '403':
+          description: CSRF Token 或来源校验失败（CSRF_REJECTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '204':
+          description: 已撤销；旧凭证重复请求返回 401
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /auth/me:
+    get:
+      tags: [auth]
+      summary: 当前账号信息
+      responses:
+        '200':
+          description: 当前账号
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/UserResponse'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /cities:
+    get:
+      tags: [meta]
+      summary: 可规划城市列表
+      description: has_local_guides 由该城市是否存在 status=active 的 documents 派生。
+      responses:
+        '200':
+          description: 城市列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/CityView'
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /cities/{code}/weather:
+    get:
+      tags: [meta]
+      summary: 城市天气预报（当日与未来 3 天）
+      description: 超出预报范围的行程日期由前端降级为不显示天气。
+      parameters:
+        - name: code
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[0-9]{6}$' }
+      responses:
+        '200':
+          description: 天气
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/WeatherView'
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '503':
+          description: 天气服务不可用（MAP_UNAVAILABLE）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /requirements/parse:
+    post:
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+      tags: [planning]
+      summary: 解析自然语言需求（不创建行程）
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ParseRequest'
+      responses:
+        '403':
+          description: CSRF Token 或来源校验失败（CSRF_REJECTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '200':
+          description: 解析结果，缺失字段与冲突显式返回
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ParsedRequirements'
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '502':
+          $ref: '#/components/responses/InvalidModelOutput'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+        '504':
+          $ref: '#/components/responses/ModelTimeout'
+
+  /itineraries/generate:
+    post:
+      tags: [planning]
+      summary: 创建生成任务
+      description: |
+        幂等：相同账号、接口与 Idempotency-Key 且请求摘要一致时返回同一 job_id；
+        摘要不同返回 409 IDEMPOTENCY_CONFLICT。单账号同时只允许一个生成或修改任务。
+        多方案仍为单个任务，并发生成并整批提交。任务取消或超时则整批不落库，失败重试语义不变。
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/GenerateRequest'
+      responses:
+        '403':
+          description: CSRF Token 或来源校验失败（CSRF_REJECTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '202':
+          description: 任务已受理
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+        '429':
+          $ref: '#/components/responses/RateLimited'
+        '503':
+          $ref: '#/components/responses/ServiceUnavailable'
+
+  /itineraries/{id}/revisions/{rid}/routes:
+    get:
+      tags: [itineraries]
+      summary: 相邻活动之间的距离与耗时
+      description: 仅支持驾车与步行；transit 需要更高权限，当前不提供。失败段落计入 unresolved_legs。
+      parameters:
+        - $ref: '#/components/parameters/ItineraryId'
+        - $ref: '#/components/parameters/RevisionId'
+        - name: mode
+          in: query
+          required: false
+          schema:
+            type: string
+            enum: [driving, walking]
+            default: driving
+      responses:
+        '200':
+          description: 路线
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RouteView'
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /jobs/{job_id}:
+    get:
+      tags: [jobs]
+      summary: 查询任务状态
+      parameters:
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '200':
+          description: 任务状态；ended 后不再变化
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/JobView'
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /jobs/{job_id}/cancel:
+    post:
+      tags: [jobs]
+      summary: 取消任务
+      description: 仅 queued 与 running 可取消；已结束返回 409。执行失败通过查询任务的 failed/error 返回，查询本身仍为 200。
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/JobId'
+      responses:
+        '403':
+          description: CSRF Token 或来源校验失败（CSRF_REJECTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '204':
+          description: 已取消
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /itineraries:
+    get:
+      tags: [itineraries]
+      summary: 历史列表
+      description: 默认只返回当前账号已确认且未删除的行程，按 updated_at 倒序。
+      parameters:
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 分页列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ItineraryPage'
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+
+  /itineraries/{id}:
+    get:
+      tags: [itineraries]
+      summary: 行程概要
+      description: 不返回完整版本；完整版本用 /itineraries/{id}/revisions/{rid}。
+      parameters:
+        - $ref: '#/components/parameters/ItineraryId'
+      responses:
+        '200':
+          description: 行程概要
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/ItineraryDetail'
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [itineraries]
+      summary: 删除行程（逻辑删除）
+      description: 删除后详情与下载返回 404。已删除或不符合草稿条件时返回 404。
+      parameters:
+        - name: draft_only
+          in: query
+          description: 仅清理尚未确认的草稿。多方案采用时使用，防止并发确认后误删。
+          schema: { type: boolean, default: false }
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/ItineraryId'
+      responses:
+        '403':
+          description: CSRF Token 或来源校验失败（CSRF_REJECTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '204':
+          description: 已删除
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /itineraries/{id}/revisions:
+    get:
+      tags: [itineraries]
+      summary: 版本列表
+      description: 按 revision_no 倒序；用于 P03 的历史版本切换。
+      parameters:
+        - $ref: '#/components/parameters/ItineraryId'
+        - $ref: '#/components/parameters/Page'
+        - $ref: '#/components/parameters/PageSize'
+      responses:
+        '200':
+          description: 版本列表
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data:
+                    type: object
+                    required: [items, page, page_size, total]
+                    properties:
+                      items:
+                        type: array
+                        items:
+                          $ref: '#/components/schemas/RevisionSummary'
+                      page: { type: integer, minimum: 1 }
+                      page_size: { type: integer, minimum: 1, maximum: 50 }
+                      total: { type: integer, minimum: 0 }
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /itineraries/{id}/revisions/{rid}:
+    get:
+      tags: [itineraries]
+      summary: 版本详情
+      parameters:
+        - $ref: '#/components/parameters/ItineraryId'
+        - $ref: '#/components/parameters/RevisionId'
+      responses:
+        '200':
+          description: 完整版本
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data:
+                    $ref: '#/components/schemas/RevisionView'
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+    delete:
+      tags: [itineraries]
+      summary: 放弃候选版本
+      description: 仅 candidate 可放弃；已确认版本返回 409。重复放弃视为成功。
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/ItineraryId'
+        - $ref: '#/components/parameters/RevisionId'
+      responses:
+        '403':
+          description: CSRF Token 或来源校验失败（CSRF_REJECTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '204':
+          description: 已放弃
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /itineraries/{id}/edits:
+    post:
+      tags: [itineraries]
+      summary: 创建局部修改任务
+      description: 只生成候选版本，不覆盖当前确认版本；成功后需调用 confirm。
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/ItineraryId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/EditRequest'
+      responses:
+        '403':
+          description: CSRF Token 或来源校验失败（CSRF_REJECTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '202':
+          description: 任务已受理
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          $ref: '#/components/responses/ValidationError'
+
+  /itineraries/{id}/revisions/{rid}/confirm:
+    post:
+      tags: [itineraries]
+      summary: 确认候选版本（原子切换当前版本）
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/ItineraryId'
+        - $ref: '#/components/parameters/RevisionId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ConfirmRequest'
+      responses:
+        '403':
+          description: CSRF Token 或来源校验失败（CSRF_REJECTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '200':
+          description: 已确认
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data:
+                    type: object
+                    required: [current_revision_id]
+                    properties:
+                      current_revision_id: { type: string, format: uuid }
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+
+  /itineraries/{id}/exports:
+    post:
+      tags: [exports]
+      summary: 创建导出任务
+      description: 仅允许已确认版本；任务开始时冻结该版本。支持 markdown、pdf 与 ics。ics 需要行程有出发日期，否则导出任务以 VALIDATION_ERROR 失败。
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/ItineraryId'
+        - $ref: '#/components/parameters/IdempotencyKey'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ExportRequest'
+      responses:
+        '403':
+          description: CSRF Token 或来源校验失败（CSRF_REJECTED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '202':
+          description: 任务已受理
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/JobAccepted'
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: 版本未确认或格式不受支持（VALIDATION_ERROR）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+    get:
+      tags: [exports]
+      summary: 导出记录列表
+      description: 刷新后恢复下载入口；只返回当前账号的记录。
+      parameters:
+        - $ref: '#/components/parameters/ItineraryId'
+      responses:
+        '200':
+          description: 导出记录
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data:
+                    type: array
+                    items:
+                      $ref: '#/components/schemas/ExportView'
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /exports/{export_id}/download:
+    get:
+      tags: [exports]
+      summary: 下载导出文件
+      description: 直接返回文件流，不包裹 JSON；响应头 private、no-store。ics 文件以 text/calendar 返回。
+      parameters:
+        - name: export_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '200':
+          description: 文件
+          headers:
+            Content-Disposition:
+              schema: { type: string }
+              description: attachment; filename*=UTF-8''...
+            Cache-Control:
+              schema: { type: string }
+              example: private, no-store
+          content:
+            text/markdown:
+              schema: { type: string }
+            application/pdf:
+              schema: { type: string, format: binary }
+            text/calendar:
+              schema: { type: string }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          description: 文件尚未就绪
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+        '410':
+          description: 导出文件已过期（EXPORT_EXPIRED）
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/ErrorResponse'
+
+  /itineraries/{id}/shares:
+    post:
+      tags: [shares]
+      summary: 创建只读分享链接
+      description: 仅本人已确认版本可创建，链接七天有效。
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - $ref: '#/components/parameters/ItineraryId'
+      requestBody:
+        required: true
+        content:
+          application/json:
+            schema:
+              $ref: '#/components/schemas/ShareCreateRequest'
+      responses:
+        '201':
+          description: 分享链接已创建
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data: { $ref: '#/components/schemas/ShareCreated' }
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: CSRF_REJECTED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+        '409':
+          $ref: '#/components/responses/Conflict'
+        '422':
+          description: 版本未确认或请求不合法（VALIDATION_ERROR）
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+    get:
+      tags: [shares]
+      summary: 列出本人行程的分享记录
+      parameters:
+        - $ref: '#/components/parameters/ItineraryId'
+      responses:
+        '200':
+          description: 最近二十条分享记录
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data: { type: array, items: { $ref: '#/components/schemas/ShareView' } }
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /shares/{share_id}:
+    delete:
+      tags: [shares]
+      summary: 撤销本人分享链接
+      parameters:
+        - $ref: '#/components/parameters/CsrfToken'
+        - name: share_id
+          in: path
+          required: true
+          schema: { type: string, format: uuid }
+      responses:
+        '204':
+          description: 已撤销（重复撤销仍成功）
+        '401':
+          $ref: '#/components/responses/Unauthorized'
+        '403':
+          description: CSRF_REJECTED
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+        '404':
+          $ref: '#/components/responses/NotFound'
+
+  /shared/{token}:
+    get:
+      tags: [shares]
+      summary: 无需登录查看只读分享版本
+      security: []
+      parameters:
+        - name: token
+          in: path
+          required: true
+          schema: { type: string, pattern: '^[A-Za-z0-9_-]{32,64}$' }
+      responses:
+        '200':
+          description: 分享版本内容
+          headers:
+            X-Share-Expires-At:
+              description: 分享链接到期时间
+              schema: { type: string, format: date-time }
+            X-Share-City-Name:
+              description: URL 编码后的目的地城市名
+              schema: { type: string }
+            Cache-Control:
+              schema: { type: string }
+              example: no-store
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data: { $ref: '#/components/schemas/RevisionView' }
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '404':
+          description: 链接不存在、已撤销、已过期或行程已删除（RESOURCE_NOT_FOUND）
+          content:
+            application/json:
+              schema: { $ref: '#/components/schemas/ErrorResponse' }
+
+  /health:
+    get:
+      tags: [meta]
+      summary: 健康检查
+      description: 不泄露密钥、内部地址或完整错误；依赖异常时 503。
+      security: []
+      responses:
+        '200':
+          description: 正常
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthView'
+        '503':
+          description: 依赖不可用
+          content:
+            application/json:
+              schema:
+                $ref: '#/components/schemas/HealthView'
+
+components:
+  securitySchemes:
+    sessionCookie:
+      type: apiKey
+      in: cookie
+      name: session
+      description: 登录后由服务端下发的 HttpOnly 会话 Cookie，30 天有效。
+
+  parameters:
+    CsrfToken:
+      name: X-CSRF-Token
+      in: header
+      required: true
+      schema: { type: string, minLength: 1 }
+      description: 从 GET /auth/csrf 获取；与 Cookie、当前会话绑定并校验 Origin。
+    IdempotencyKey:
+      name: Idempotency-Key
+      in: header
+      required: true
+      schema: { type: string, minLength: 8, maxLength: 128 }
+      description: 生成、修改、导出必须携带；前端重试复用同一键。
+    Page:
+      name: page
+      in: query
+      schema: { type: integer, minimum: 1, default: 1 }
+    PageSize:
+      name: page_size
+      in: query
+      schema: { type: integer, minimum: 1, maximum: 50, default: 20 }
+    ItineraryId:
+      name: id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    RevisionId:
+      name: rid
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+    JobId:
+      name: job_id
+      in: path
+      required: true
+      schema: { type: string, format: uuid }
+
+  responses:
+    Unauthorized:
+      description: 未登录、会话过期或已撤销（AUTH_REQUIRED / SESSION_EXPIRED）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    NotFound:
+      description: 资源不存在或不属于当前账号（RESOURCE_NOT_FOUND）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    Conflict:
+      description: VERSION_CONFLICT / IDEMPOTENCY_CONFLICT / JOB_ALREADY_RUNNING
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ValidationError:
+      description: 字段不合法（VALIDATION_ERROR）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    AuthFailed:
+      description: 用户名或密码错误（AUTH_FAILED），不区分具体原因
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    UsernameTaken:
+      description: 用户名已被占用（USERNAME_TAKEN）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    WeakPassword:
+      description: 密码不合规（WEAK_PASSWORD）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    RateLimited:
+      description: 限流（RATE_LIMITED），带 Retry-After
+      headers:
+        Retry-After:
+          schema: { type: integer }
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    InvalidModelOutput:
+      description: 模型输出未通过 Schema 校验（INVALID_MODEL_OUTPUT）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ModelTimeout:
+      description: 模型调用超时（MODEL_TIMEOUT）
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+    ServiceUnavailable:
+      description: 依赖或配置不可用（DEPENDENCY_UNAVAILABLE / MAP_UNAVAILABLE / MODEL_AUTH_FAILED / MODEL_ACCESS_DENIED / MODEL_NOT_AVAILABLE）。模型侧 401/403/404 一律转换为此类 503，不返回 401/403，避免前端误判为登录失效。
+      content:
+        application/json:
+          schema:
+            $ref: '#/components/schemas/ErrorResponse'
+
+  schemas:
+    CsrfResponse:
+      type: object
+      additionalProperties: false
+      required: [data, request_id, warnings]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [csrf_token]
+          properties:
+            csrf_token: { type: string }
+        request_id: { type: string }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/Warning' }
+
+    ChangePasswordRequest:
+      type: object
+      additionalProperties: false
+      required: [current_password, new_password]
+      properties:
+        current_password: { type: string, minLength: 1, maxLength: 64 }
+        new_password: { type: string, minLength: 8, maxLength: 64 }
+
+    Warning:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string, example: WEATHER_UNAVAILABLE }
+        message: { type: string }
+
+    ErrorDetail:
+      type: object
+      additionalProperties: false
+      required: [code, message]
+      properties:
+        code: { type: string, example: VERSION_CONFLICT }
+        message: { type: string }
+        details:
+          type: object
+          additionalProperties: true
+
+    ErrorResponse:
+      type: object
+      additionalProperties: false
+      required: [error, request_id]
+      properties:
+        error:
+          $ref: '#/components/schemas/ErrorDetail'
+        request_id: { type: string }
+
+    RegisterRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username:
+          type: string
+          pattern: '^[A-Za-z0-9_]{3,32}$'
+          description: 3—32 位字母、数字或下划线，唯一且大小写不敏感。
+        password:
+          type: string
+          minLength: 8
+          maxLength: 64
+          description: 8—64 位；服务端只保存 argon2id 哈希（退化 bcrypt cost≥12）。
+
+    LoginRequest:
+      type: object
+      additionalProperties: false
+      required: [username, password]
+      properties:
+        username: { type: string }
+        password: { type: string }
+
+    UserView:
+      type: object
+      additionalProperties: false
+      required: [user_id, username, created_at]
+      properties:
+        user_id: { type: string, format: uuid }
+        username: { type: string }
+        created_at: { type: string, format: date-time }
+        last_login_at:
+          type: [string, 'null']
+          format: date-time
+
+    UserResponse:
+      type: object
+      additionalProperties: false
+      required: [data, request_id, warnings]
+      properties:
+        data:
+          $ref: '#/components/schemas/UserView'
+        request_id: { type: string }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/Warning' }
+
+    RouteView:
+      type: object
+      additionalProperties: false
+      required: [revision_id, mode, days, unresolved_legs]
+      properties:
+        revision_id: { type: string, format: uuid }
+        mode:
+          type: string
+          enum: [driving, walking]
+        unresolved_legs: { type: integer, minimum: 0 }
+        days:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [day_index, legs]
+            properties:
+              day_index: { type: integer, minimum: 1, maximum: 5 }
+              legs:
+                type: array
+                items:
+                  type: object
+                  additionalProperties: false
+                  required: [from_activity_id, to_activity_id, from_title, to_title, distance_m, duration_s]
+                  properties:
+                    from_activity_id: { type: string, format: uuid }
+                    to_activity_id: { type: string, format: uuid }
+                    from_title: { type: string }
+                    to_title: { type: string }
+                    distance_m: { type: integer, minimum: 0 }
+                    duration_s: { type: integer, minimum: 0 }
+
+    WeatherView:
+      type: object
+      additionalProperties: false
+      required: [city_code, city_name, reporttime, days]
+      properties:
+        city_code: { type: string, pattern: '^[0-9]{6}$' }
+        city_name: { type: string }
+        reporttime: { type: string }
+        days:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [date, day_weather, night_weather, day_temp_c, night_temp_c, day_wind, day_power]
+            properties:
+              date: { type: string, format: date }
+              day_weather: { type: string }
+              night_weather: { type: string }
+              day_temp_c: { type: integer }
+              night_temp_c: { type: integer }
+              day_wind: { type: string }
+              day_power: { type: string }
+
+    CityView:
+      type: object
+      additionalProperties: false
+      required: [code, name, has_local_guides, enabled]
+      properties:
+        code: { type: string, pattern: '^[0-9]{6}$' }
+        name: { type: string }
+        has_local_guides: { type: boolean }
+        enabled: { type: boolean }
+
+    ParseRequest:
+      type: object
+      additionalProperties: false
+      required: [text]
+      properties:
+        text:
+          type: string
+          minLength: 1
+          maxLength: 2000
+
+    Conflict:
+      type: object
+      additionalProperties: false
+      required: [field, message]
+      properties:
+        field: { type: string }
+        message: { type: string }
+
+    ParsedFields:
+      type: object
+      additionalProperties: false
+      description: 与 backend/app/schemas.py 的 ParsedFields 一致；未识别字段为 null。
+      required: [currency, excluded_costs, preferences, notes]
+      properties:
+        city_code:
+          type: [string, 'null']
+          pattern: '^[0-9]{6}$'
+        start_date:
+          type: [string, 'null']
+          format: date
+        days:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 5
+        people:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 6
+        budget_fen:
+          type: [integer, 'null']
+          minimum: 1
+          maximum: 100000000
+        currency:
+          type: string
+          const: CNY
+        excluded_costs:
+          type: array
+          maxItems: 1
+          items:
+            type: string
+            const: intercity_transport
+        preferences:
+          type: array
+          maxItems: 10
+          items: { type: string }
+        pace:
+          type: [string, 'null']
+          enum: [relaxed, normal, intensive, null]
+        notes:
+          type: string
+          maxLength: 1000
+
+    ParsedRequirements:
+      type: object
+      additionalProperties: false
+      required: [fields, missing_fields, conflicts]
+      properties:
+        fields:
+          $ref: '#/components/schemas/ParsedFields'
+        missing_fields:
+          type: array
+          description: 必须与 fields 中实际为 null 的核心字段完全一致。
+          items:
+            type: string
+            enum: [city_code, days, people, budget_fen]
+        conflicts:
+          type: array
+          items: { $ref: '#/components/schemas/Conflict' }
+
+    TripRequest:
+      type: object
+      additionalProperties: false
+      required: [city_code, days, people, budget_fen, currency, excluded_costs, preferences, pace, notes]
+      properties:
+        city_code: { type: string, pattern: '^[0-9]{6}$' }
+        start_date:
+          type: [string, 'null']
+          format: date
+        days: { type: integer, minimum: 1, maximum: 5 }
+        people: { type: integer, minimum: 1, maximum: 6 }
+        budget_fen: { type: integer, minimum: 1, maximum: 100000000 }
+        currency: { type: string, const: CNY }
+        excluded_costs:
+          type: array
+          maxItems: 1
+          items:
+            type: string
+            const: intercity_transport
+        preferences:
+          type: array
+          maxItems: 10
+          items: { type: string }
+        pace:
+          type: string
+          enum: [relaxed, normal, intensive]
+        notes: { type: string, maxLength: 1000 }
+
+    GenerateRequest:
+      type: object
+      additionalProperties: false
+      required: [request]
+      properties:
+        request:
+          $ref: '#/components/schemas/TripRequest'
+        alternatives:
+          type: integer
+          enum: [2, 3]
+          description: 请求的备选方案数量。省略时沿用单方案流程，2 或 3 时并发生成不同风格的方案，成功后通过 JobResult.variants 返回。
+
+    EditRequest:
+      type: object
+      additionalProperties: false
+      required: [base_revision_id, instruction, scope]
+      properties:
+        base_revision_id: { type: string, format: uuid }
+        instruction: { type: string, minLength: 1, maxLength: 2000 }
+        locked_activity_keys:
+          type: array
+          maxItems: 10
+          uniqueItems: true
+          items: { type: string, minLength: 1, maxLength: 64 }
+          description: 目标日内希望原样保留的活动 activity_key。不在请求中出现或为空数组表示不锁定。
+        scope:
+          type: object
+          additionalProperties: false
+          required: [day_index]
+          properties:
+            day_index: { type: integer, minimum: 1, maximum: 5 }
+          description: P0 仅整天修改，不接受 activity_ids；其他天活动及费用必须完全不变。
+
+    ConfirmRequest:
+      type: object
+      additionalProperties: false
+      required: [expected_current_revision_id]
+      properties:
+        expected_current_revision_id:
+          type: [string, 'null']
+          format: uuid
+          description: 首次保存为 null；与当前值不一致返回 409 VERSION_CONFLICT。
+
+    ExportRequest:
+      type: object
+      additionalProperties: false
+      required: [revision_id, format]
+      properties:
+        revision_id: { type: string, format: uuid }
+        format:
+          type: string
+          enum: [markdown, pdf, ics]
+          description: 三种格式均由服务端渲染；pdf 使用内置中文字体，ics 需要行程有出发日期。
+
+    ShareCreateRequest:
+      type: object
+      additionalProperties: false
+      required: [revision_id]
+      properties:
+        revision_id: { type: string, format: uuid }
+
+    ShareCreated:
+      type: object
+      additionalProperties: false
+      required: [share_id, path, expires_at]
+      properties:
+        share_id: { type: string, format: uuid }
+        path: { type: string }
+        expires_at: { type: string, format: date-time }
+
+    ShareView:
+      type: object
+      additionalProperties: false
+      required: [share_id, revision_id, status, path, expires_at, created_at]
+      properties:
+        share_id: { type: string, format: uuid }
+        revision_id: { type: string, format: uuid }
+        status: { type: string, enum: [active, revoked, expired] }
+        path: { type: [string, 'null'] }
+        expires_at: { type: string, format: date-time }
+        created_at: { type: string, format: date-time }
+
+    JobAccepted:
+      type: object
+      additionalProperties: false
+      required: [data, request_id, warnings]
+      properties:
+        data:
+          type: object
+          additionalProperties: false
+          required: [job_id]
+          properties:
+            job_id: { type: string, format: uuid }
+        request_id: { type: string }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/Warning' }
+
+    VariantView:
+      type: object
+      additionalProperties: false
+      required: [label, itinerary_id, revision_id]
+      properties:
+        label: { type: string }
+        itinerary_id: { type: string, format: uuid }
+        revision_id: { type: string, format: uuid }
+
+    JobResult:
+      type: object
+      additionalProperties: false
+      properties:
+        itinerary_id: { type: string, format: uuid }
+        revision_id: { type: string, format: uuid }
+        export_id: { type: string, format: uuid }
+        variants:
+          type: array
+          description: 多方案生成至少两套成功时按方案顺序返回，顶层行程与版本指向第一套。单方案与其他任务省略。
+          items:
+            $ref: '#/components/schemas/VariantView'
+
+    JobView:
+      type: object
+      additionalProperties: false
+      required: [job_id, type, status, stage, created_at]
+      properties:
+        job_id: { type: string, format: uuid }
+        type:
+          type: string
+          enum: [generate, edit, export]
+        status:
+          type: string
+          enum: [queued, running, succeeded, failed, cancelled]
+        stage:
+          type: string
+          description: 真实阶段，如 retrieve、candidates、generate、validate、render。
+        progress_hint:
+          type: [string, 'null']
+          description: 文字进度提示；不得给出伪造百分比。
+        result:
+          oneOf:
+            - $ref: '#/components/schemas/JobResult'
+            - type: 'null'
+        retry_input:
+          description: 仅本人可读取失败或取消任务的原请求，用于恢复输入或提交新任务。
+          oneOf:
+            - $ref: '#/components/schemas/GenerateRequest'
+            - type: object
+              required: [itinerary_id, edit]
+              properties:
+                itinerary_id: { type: string, format: uuid }
+                edit: { $ref: '#/components/schemas/EditRequest' }
+            - type: object
+              required: [itinerary_id, export]
+              properties:
+                itinerary_id: { type: string, format: uuid }
+                export: { $ref: '#/components/schemas/ExportRequest' }
+            - type: 'null'
+        error:
+          oneOf:
+            - $ref: '#/components/schemas/ErrorDetail'
+            - type: 'null'
+        created_at: { type: string, format: date-time }
+
+    ActivityView:
+      type: object
+      additionalProperties: false
+      required: [id, activity_key, order_index, kind, title, poi_id, place, start_time, end_time, duration_min, evidence_ids, transport_note]
+      properties:
+        id: { type: string, format: uuid }
+        activity_key: { type: string }
+        order_index: { type: integer, minimum: 1 }
+        kind:
+          type: string
+          enum: [attraction, meal, stay, free]
+        title: { type: string }
+        poi_id:
+          type: [string, 'null']
+          format: uuid
+        place:
+          oneOf:
+            - $ref: '#/components/schemas/PlaceView'
+            - type: 'null'
+          description: 绑定 poi_id 时必须返回地点快照；未核验区域建议为 null。
+        start_time:
+          type: [string, 'null']
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: 当天本地时刻 HH:MM；非住宿必填且不为 null。住宿起止均为 null，不参加日间占用校验。
+          example: '09:00'
+        end_time:
+          type: [string, 'null']
+          pattern: '^([01][0-9]|2[0-3]):[0-5][0-9]$'
+          description: 非住宿须晚于 start_time，duration_min 等于两者差值；不允许跨午夜。
+          example: '11:00'
+        duration_min: { type: integer, minimum: 1, maximum: 1440 }
+        evidence_ids:
+          type: array
+          items: { type: string }
+        transport_note: { type: string }
+
+    DayView:
+      type: object
+      additionalProperties: false
+      required: [day_index, activities]
+      properties:
+        day_index: { type: integer, minimum: 1, maximum: 5 }
+        date:
+          type: [string, 'null']
+          format: date
+        activities:
+          type: array
+          items: { $ref: '#/components/schemas/ActivityView' }
+
+    PlaceView:
+      type: object
+      additionalProperties: false
+      required: [id, name, address, city_code, lng, lat, coord_system, fetched_at, photos]
+      properties:
+        id: { type: string, format: uuid }
+        name: { type: string }
+        address: { type: string }
+        city_code: { type: string, pattern: '^[0-9]{6}$' }
+        lng: { type: number, minimum: -180, maximum: 180 }
+        lat: { type: number, minimum: -90, maximum: 90 }
+        coord_system: { type: string, const: GCJ02 }
+        fetched_at: { type: string, format: date-time }
+        photos:
+          type: array
+          description: 高德地点图片，最多 5 张；没有图片或取图失败时为空数组，前端不得因此报错。
+          items:
+            type: object
+            additionalProperties: false
+            required: [url]
+            properties:
+              title: { type: string }
+              url: { type: string }
+
+    BudgetItemView:
+      type: object
+      additionalProperties: false
+      required: [id, day_index, activity_key, category, amount_fen, basis, source_snapshot]
+      properties:
+        id: { type: string, format: uuid }
+        day_index: { type: integer, minimum: 1, maximum: 5 }
+        activity_key: { type: [string, 'null'] }
+        category: { type: string, enum: [transport, stay, food, ticket, other] }
+        amount_fen: { type: integer, minimum: 0 }
+        basis: { type: string, minLength: 1 }
+        source_snapshot:
+          type: [object, 'null']
+          additionalProperties: true
+          description: 脱敏估算或来源快照，不包含供应商原始响应。
+
+    EditDiffView:
+      type: object
+      additionalProperties: false
+      required: [base_revision_id, candidate_revision_id, day_index, added_activity_keys, removed_activity_keys, updated_activity_keys, summary, budget_delta_fen]
+      properties:
+        base_revision_id: { type: string, format: uuid }
+        candidate_revision_id: { type: string, format: uuid }
+        day_index: { type: integer, minimum: 1, maximum: 5 }
+        added_activity_keys: { type: array, items: { type: string } }
+        removed_activity_keys: { type: array, items: { type: string } }
+        updated_activity_keys: { type: array, items: { type: string } }
+        summary: { type: string }
+        budget_delta_fen: { type: integer, description: 候选总额减基准总额，服务端计算，可为负；仅费用变化时活动差异集合可为空。 }
+
+    BudgetView:
+      type: object
+      additionalProperties: false
+      required: [total_fen, by_day, by_category, items]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/BudgetItemView' }
+        total_fen: { type: integer, minimum: 0 }
+        by_day:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [day_index, amount_fen]
+            properties:
+              day_index: { type: integer, minimum: 1, maximum: 5 }
+              amount_fen: { type: integer, minimum: 0 }
+        by_category:
+          type: array
+          items:
+            type: object
+            additionalProperties: false
+            required: [category, amount_fen]
+            properties:
+              category:
+                type: string
+                enum: [transport, stay, food, ticket, other]
+              amount_fen: { type: integer, minimum: 0 }
+
+    EvidenceView:
+      type: object
+      additionalProperties: false
+      required: [id, source_type, fetched_at]
+      properties:
+        id: { type: string }
+        source_type:
+          type: string
+          enum: [guide, map, estimate]
+        title: { type: string }
+        snippet: { type: string }
+        source_url:
+          type: [string, 'null']
+        poi_id:
+          type: [string, 'null']
+          format: uuid
+        fetched_at: { type: string, format: date-time }
+
+    RevisionView:
+      type: object
+      additionalProperties: false
+      required: [id, revision_no, status, request, days, budget, evidence, warnings, edit_diff]
+      properties:
+        id: { type: string, format: uuid }
+        revision_no: { type: integer, minimum: 1 }
+        edit_diff:
+          oneOf:
+            - $ref: '#/components/schemas/EditDiffView'
+            - type: 'null'
+          description: 初始生成版本为 null；编辑版本保留相对父版本的不可变差异。
+        parent_revision_id:
+          type: [string, 'null']
+          format: uuid
+        status:
+          type: string
+          enum: [candidate, confirmed, rejected]
+        summary: { type: string }
+        request:
+          $ref: '#/components/schemas/TripRequest'
+        days:
+          type: array
+          items: { $ref: '#/components/schemas/DayView' }
+        budget:
+          $ref: '#/components/schemas/BudgetView'
+        evidence:
+          type: array
+          items: { $ref: '#/components/schemas/EvidenceView' }
+        warnings:
+          type: array
+          items: { $ref: '#/components/schemas/Warning' }
+        created_at: { type: string, format: date-time }
+
+    RevisionSummary:
+      type: object
+      additionalProperties: false
+      required: [id, revision_no, status, total_fen, created_at, is_current]
+      properties:
+        id: { type: string, format: uuid }
+        revision_no: { type: integer, minimum: 1 }
+        status:
+          type: string
+          enum: [candidate, confirmed, rejected]
+        summary: { type: string }
+        total_fen: { type: integer, minimum: 0 }
+        created_at: { type: string, format: date-time }
+        is_current: { type: boolean }
+
+    ItinerarySummary:
+      type: object
+      additionalProperties: false
+      required: [id, title, city_code, status, current_revision_id, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        city_code: { type: string, pattern: '^[0-9]{6}$' }
+        status:
+          type: string
+          enum: [draft, confirmed, deleted]
+        start_date:
+          type: [string, 'null']
+          format: date
+        current_revision_id:
+          type: [string, 'null']
+          format: uuid
+        updated_at: { type: string, format: date-time }
+
+    ItineraryPage:
+      type: object
+      additionalProperties: false
+      required: [items, page, page_size, total]
+      properties:
+        items:
+          type: array
+          items: { $ref: '#/components/schemas/ItinerarySummary' }
+        page: { type: integer, minimum: 1 }
+        page_size: { type: integer, minimum: 1, maximum: 50 }
+        total: { type: integer, minimum: 0 }
+
+    ItineraryDetail:
+      type: object
+      additionalProperties: false
+      required: [id, title, city_code, status, created_at, updated_at]
+      properties:
+        id: { type: string, format: uuid }
+        title: { type: string }
+        city_code: { type: string, pattern: '^[0-9]{6}$' }
+        status:
+          type: string
+          enum: [draft, confirmed, deleted]
+        current_revision_id:
+          type: [string, 'null']
+          format: uuid
+        latest_candidate_revision_id:
+          type: [string, 'null']
+          format: uuid
+        request:
+          $ref: '#/components/schemas/TripRequest'
+        created_at: { type: string, format: date-time }
+        updated_at: { type: string, format: date-time }
+
+    ExportView:
+      type: object
+      additionalProperties: false
+      required: [export_id, revision_id, format, status, expires_at]
+      properties:
+        export_id: { type: string, format: uuid }
+        revision_id: { type: string, format: uuid }
+        format:
+          type: string
+          enum: [markdown, pdf, ics]
+        status:
+          type: string
+          enum: [queued, running, ready, expired, failed]
+        expires_at: { type: string, format: date-time }
+        download_url:
+          type: [string, 'null']
+
+    HealthView:
+      type: object
+      additionalProperties: false
+      required: [status, dependencies]
+      properties:
+        status:
+          type: string
+          enum: [ok, degraded]
+        dependencies:
+          type: object
+          additionalProperties: false
+          required: [database, model, map]
+          properties:
+            database: { type: string, enum: [ok, down] }
+            model: { type: string, enum: [ok, down, unconfigured] }
+            map: { type: string, enum: [ok, down, unconfigured] }

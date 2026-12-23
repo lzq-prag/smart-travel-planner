@@ -1,0 +1,142 @@
+"""仅用于生成请求的紧凑传输格式。对外和入库仍使用严格校验的 Plan。"""
+import json
+import re
+from collections import Counter
+from datetime import time
+from typing import Literal
+
+from pydantic import PrivateAttr, model_validator
+
+from app.adapters.dashscope import StructuredResult
+from app.budget_text import budget_guidance
+from app.schemas import Plan, StrictObject, TripRequest
+from app.adapters.maps import Place
+from app.services.price_catalog import prompt_quotes, apply_catalog
+from app.services.ai import JsonGenerator
+
+FORMAT = (
+    "仅按紧凑格式输出。places 中 P 编号同时是地点和地图证据，G 编号为攻略证据。"
+    "activities 每行严格11列：[天序号,kind,标题,P编号或null,start_time,end_time,duration_min,"
+    "证据编号数组,简短交通说明,该活动全员费用分,估价依据]。activity_key与顺序由系统按行生成。"
+    "景点费用为门票，餐食为餐费，住宿为房费，free为其他费用。"
+    "daily 每行：[天序号,transport或other,全员费用分,估价依据]，每天单列交通，勿重复计费。"
+    "每天覆盖游览和用餐，非末日安排住宿，每个非末日必须且仅有一项stay（每晚一间夜费用），每个stay固定duration_min=30（仅办理入住时长，不是过夜分钟数），尊重指定地点、节奏、出发时间和预算。"
+    "attraction第4列严禁null，必须提供places已有的P编号且名称与该地点相符；没有候选的景点不得编造编号，"
+    "只可在warnings提示。用餐与住宿没有对应地点用null。逐日检查时段不重叠、衔接顺路。"
+    "预算是上限，不凑满。逐日核对餐次、住宿夜数、门票和市内交通；金额按全员计算，"
+    "单价乘人数或间数须与合计相符。未含早餐、返程日正餐等必要开销时在warnings说明。"
+    "预算参考额度均为整数分，仅供挑选档次，不是报价；未达到参考值先检查漏项或选择偏低，无法提升时说明原因，不虚增费用。"
+    "交通建议及估价依据各尽量在12字内，保留必要换乘信息和人数。"
+    "输出只包含 activities、daily、warnings 三个字段，费用列必须是整数分。"
+)
+CATEGORIES = {"attraction": "ticket", "meal": "food", "stay": "stay", "free": "other"}
+ActivityRow = tuple[int, Literal["attraction", "meal", "stay", "free"], str, str | None,
+                    time | None, time | None, int, list[str], str, int, str]
+
+
+class PlanRows(StrictObject):
+    activities: list[ActivityRow]
+    daily: list[tuple[int, Literal["transport", "other"], int, str]]
+    warnings: list[str]
+    _plan: Plan = PrivateAttr()
+
+    @model_validator(mode="after")
+    def check_plan(self):
+        # 校验留在适配器的有限修复范围内。
+        self._plan = self.expand()
+        return self
+
+    def repair_hint(self) -> str | None:
+        if any(a.kind == "attraction" and not a.poi_id for a in self.plan.activities):
+            return ("景点行缺少地点。每行 attraction 第4列必须填写 places 内与标题匹配的 P 编号，"
+                    "不能为 null，也不能只写在证据数组里。无匹配时改选候选内的景点。"
+                    "保留原始需求，重新返回完整且符合 Schema 的 JSON 对象。")
+        return None
+
+    @property
+    def plan(self) -> Plan:
+        return self._plan
+
+    def expand(self) -> Plan:
+        order = Counter()
+        activities, costs = [], []
+        for day, kind, title, poi, start, end, minutes, refs, note, price, basis in self.activities:
+            # 住宿没有起止时间，duration_min 是办理入住的安排时长，
+            # 不能把跨日的实际住房时长传给不跨日的 Activity。
+            if kind == "stay" and start is None and end is None and minutes > 1440:
+                minutes = 30
+            order[day] += 1
+            key = f"d{day}a{order[day]}"
+            activities.append(dict(day_index=day, order_index=order[day], activity_key=key,
+                                   kind=kind, title=title, poi_id=poi, start_time=start, end_time=end,
+                                   duration_min=minutes, evidence_ids=refs, transport_note=note))
+            costs.append(dict(day_index=day, activity_key=key, category=CATEGORIES[kind],
+                              amount_fen=price, basis=basis))
+        for day, category, price, basis in self.daily:
+            costs.append(dict(day_index=day, category=category, amount_fen=price, basis=basis))
+        return Plan.model_validate(dict(activities=activities, budget_items=costs, warnings=self.warnings),
+                                   strict=True)
+
+
+class CompactPlanGenerator:
+    def __init__(self, adapter: JsonGenerator):
+        self.adapter = adapter
+
+    async def generate(self, system: str, user: str, schema: type[Plan]) -> StructuredResult[Plan]:
+        if schema is not Plan:
+            raise TypeError("Only full itinerary generation supports compact rows")
+        data = json.loads(user)
+        original_places = [Place.model_validate(place) for place in data["places"]]
+        original_evidence = data["evidence"]
+        places, guides, refs = {}, {}, {}
+        for i, place in enumerate(data["places"], 1):
+            alias = f"P{i}"
+            refs[alias] = place.pop("poi_id")
+            places[alias] = place
+        for key, item in data["evidence"].items():
+            if item["source_type"] == "guide":
+                alias = f"G{len(guides) + 1}"
+                refs[alias] = key
+                guides[alias] = [item["title"], item["snippet"]]
+        guidance = budget_guidance(data["request"], system)
+        targets = guidance["category_targets_fen"]
+        budget_instruction = (
+            f"参考总额{guidance['recommended_total_fen']}分，其中住宿{targets['stay']}分、"
+            f"餐饮{targets['food']}分、门票及体验{targets['ticket_and_other']}分、"
+            f"交通{targets['transport']}分。预算建议只用于选择体验档次。"
+        )
+        data.update(places=places, evidence=guides)
+        if any("price_quote" in item for item in original_evidence.values()):
+            aliases = {ref: alias for alias, ref in refs.items() if alias.startswith("P")}
+            prices, recommendations = prompt_quotes(original_evidence, aliases, data["request"], guidance)
+            for i, key in enumerate((key for key, item in original_evidence.items()
+                                     if "price_quote" in item and item["price_quote"]["poi_id"] in aliases), 1):
+                refs[f"C{i}"] = key
+            data.update(prices=prices, recommended_prices=recommendations)
+            budget_instruction += (
+                "prices的C编号是[P地点,商品,类别,全员参考分,餐次,适用星期,票型关键词或报价类型]。"
+                "优先从recommended_prices及prices挑选与用户需求和每日路线相符的住宿、餐饮和体验，"
+                "在activity的P地点与证据数组同时使用对应P和C。全员参考价已乘人数/房间，不再乘。"
+                "历史起价、人均消费均为参考，不能当作实时价格。仅安排付费体验时写具体票型，街区免费步行不能套联票。遵守餐次、适用星期及房费含餐限制。"
+            )
+        result = await self.adapter.generate(
+            system + FORMAT + budget_instruction, json.dumps(data, ensure_ascii=False, separators=(",", ":")), PlanRows
+        )
+        plan = result.value.plan
+        for activity in plan.activities:
+            if activity.poi_id is not None and activity.poi_id in places:
+                activity.poi_id = refs[activity.poi_id]
+            activity.evidence_ids = [refs.get(key, key) for key in activity.evidence_ids]
+        if any("price_quote" in item for item in original_evidence.values()):
+            apply_catalog(plan, TripRequest.model_validate(data["request"]), original_places,
+                          original_evidence, guidance)
+            # Internal compact identifiers have no meaning to the traveler.
+            def expand_price_aliases(value):
+                return re.sub(r"(?<![A-Za-z0-9])C[0-9]+(?![0-9])",
+                              lambda match: original_evidence.get(refs.get(match.group(), ""), {}).get(
+                                  "title", "价格参考"), value)
+            plan.warnings = [expand_price_aliases(warning) for warning in plan.warnings]
+            for cost in plan.budget_items:
+                cost.basis = expand_price_aliases(cost.basis)
+        # TravelAIService 随后对原始同城地点、证据、日期、时段及费用执行完整检查。
+        return StructuredResult(plan, result.calls)

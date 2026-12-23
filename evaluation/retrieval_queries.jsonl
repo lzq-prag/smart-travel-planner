@@ -1,0 +1,37 @@
+{"query_id": "RQ-01", "city_code": "350100", "query": "福州有哪些值得去的古街区", "relevant_topics": ["三坊七巷", "上下杭", "烟台山"], "has_relevant": true, "label_status": "final", "note": "古街区召回"}
+{"query_id": "RQ-02", "city_code": "350100", "query": "福州鱼丸和锅边糊哪里能吃到", "relevant_topics": ["鱼丸", "肉燕", "花生汤"], "has_relevant": true, "label_status": "final", "note": "小吃召回：语料无锅边糊，改标真实菜名"}
+{"query_id": "RQ-03", "city_code": "350100", "query": "三坊七巷适合玩多久", "relevant_topics": ["三坊七巷"], "has_relevant": true, "label_status": "final", "note": "单景点时长"}
+{"query_id": "RQ-04", "city_code": "350100", "query": "福州两天怎么安排比较轻松", "relevant_topics": ["三坊七巷", "鼓山"], "has_relevant": true, "label_status": "final", "note": "多景点组合"}
+{"query_id": "RQ-05", "city_code": "350100", "query": "带小孩去福州玩什么", "relevant_topics": ["西湖公园"], "has_relevant": true, "label_status": "final", "note": "亲子：语料无动物园，改标公园"}
+{"query_id": "RQ-06", "city_code": "350100", "query": "福州博物馆和美术馆开放时间", "relevant_topics": ["福建博物院"], "has_relevant": true, "label_status": "final", "note": "文博：语料无市博物馆"}
+{"query_id": "RQ-07", "city_code": "350100", "query": "福州鼓山爬山要多久", "relevant_topics": ["鼓山", "登山"], "has_relevant": true, "label_status": "final", "note": "登山时长"}
+{"query_id": "RQ-08", "city_code": "350100", "query": "福州晚上有什么好逛的", "relevant_topics": ["夜游", "上下杭"], "has_relevant": true, "label_status": "final", "note": "夜间活动"}
+{"query_id": "RQ-09", "city_code": "350100", "query": "福州冬天适合旅游吗", "relevant_topics": [], "has_relevant": false, "label_status": "final", "note": "负例：语料无气候信息，应提示无依据"}
+{"query_id": "RQ-10", "city_code": "350100", "query": "福州温泉哪里比较好", "relevant_topics": [], "has_relevant": false, "label_status": "final", "note": "负例：语料无温泉信息"}
+{"query_id": "RQ-11", "city_code": "350100", "query": "福州大学城到三坊七巷怎么走", "relevant_topics": ["三坊七巷"], "has_relevant": true, "label_status": "final", "note": "交通：语料无地铁信息，只保留可达景点"}
+{"query_id": "RQ-12", "city_code": "350100", "query": "福州学生党性价比住宿推荐", "relevant_topics": ["住宿区域建议", "经济型"], "has_relevant": true, "label_status": "final", "note": "住宿档位"}
+{"query_id": "RQ-13", "city_code": "350100", "query": "烟台山有什么好玩的", "relevant_topics": ["烟台山", "万国建筑"], "has_relevant": true, "label_status": "final", "note": "烟台山特色"}
+{"query_id": "RQ-14", "city_code": "350100", "query": "福州一日游经典路线", "relevant_topics": ["三坊七巷", "上下杭"], "has_relevant": true, "label_status": "final", "note": "一日游组合"}
+{"query_id": "RQ-15", "city_code": "350100", "query": "福州哪里能看到闽江夜景", "relevant_topics": ["闽江", "夜游"], "has_relevant": true, "label_status": "final", "note": "夜景"}
+{"query_id": "RQ-16", "city_code": "350100", "query": "福州西湖公园要门票吗", "relevant_topics": ["西湖公园", "门票"], "has_relevant": true, "label_status": "final", "note": "门票信息"}
+{"query_id": "RQ-17", "city_code": "350100", "query": "福州三日游预算三千够吗", "relevant_topics": ["预算参考", "经典三日行程参考"], "has_relevant": true, "label_status": "final", "note": "预算与行程"}
+{"query_id": "RQ-18", "city_code": "350100", "query": "福州下雨天可以去哪", "relevant_topics": ["福建博物院"], "has_relevant": true, "label_status": "final", "note": "雨天室内"}
+{"query_id": "RQ-19", "city_code": "350100", "query": "福州有哪些免费的公园", "relevant_topics": ["西湖公园", "于山", "福道"], "has_relevant": true, "label_status": "final", "note": "免费景点"}
+{"query_id": "RQ-20", "city_code": "350100", "query": "福州地铁能到哪些景点", "relevant_topics": [], "has_relevant": false, "label_status": "final", "note": "负例：语料无地铁信息"}
+{"query_id": "RQ-21", "city_code": "350100", "query": "泉州古城一日游怎么走", "relevant_topics": [], "has_relevant": false, "label_status": "final", "note": "错城样例：问泉州但城市为福州，不得返回泉州内容"}
+{"query_id": "RQ-22", "city_code": "350500", "query": "泉州有哪些必去的老街", "relevant_topics": [], "has_relevant": false, "label_status": "final", "note": "无攻略城市：泉州"}
+{"query_id": "RQ-23", "city_code": "350500", "query": "泉州面线糊推荐", "relevant_topics": [], "has_relevant": false, "label_status": "final", "note": "无攻略城市：泉州"}
+{"query_id": "RQ-24", "city_code": "350500", "query": "泉州到福州要多久", "relevant_topics": [], "has_relevant": false, "label_status": "final", "note": "无攻略城市：泉州"}
+{"query_id": "RQ-25", "city_code": "350500", "query": "泉州两天一夜行程", "relevant_topics": [], "has_relevant": false, "label_status": "final", "note": "无攻略城市：泉州"}
+{"query_id": "RQ-26", "city_code": "350200", "query": "厦门鼓浪屿怎么去", "relevant_topics": ["鼓浪屿"], "has_relevant": true, "label_status": "final", "note": "厦门核心景点"}
+{"query_id": "RQ-27", "city_code": "350200", "query": "厦门适合几月去", "relevant_topics": [], "has_relevant": false, "label_status": "final", "note": "负例：语料无气候信息"}
+{"query_id": "RQ-28", "city_code": "350600", "query": "漳州土楼值得去吗", "relevant_topics": [], "has_relevant": false, "label_status": "final", "note": "无攻略城市：漳州"}
+{"query_id": "RQ-29", "city_code": "360100", "query": "南昌有什么历史文化景点", "relevant_topics": [], "has_relevant": false, "label_status": "final", "note": "无攻略城市：南昌"}
+{"query_id": "RQ-30", "city_code": "350700", "query": "南平武夷山怎么玩", "relevant_topics": [], "has_relevant": false, "label_status": "final", "note": "无攻略城市：南平"}
+{"query_id": "RQ-31", "city_code": "350200", "query": "厦门鼓浪屿一天够玩吗", "relevant_topics": ["鼓浪屿"], "has_relevant": true, "label_status": "final", "note": "新增：双演示城市覆盖"}
+{"query_id": "RQ-32", "city_code": "350200", "query": "厦门日光岩要爬山吗", "relevant_topics": ["日光岩"], "has_relevant": true, "label_status": "final", "note": "新增：双演示城市覆盖"}
+{"query_id": "RQ-33", "city_code": "350200", "query": "厦门南普陀寺参观要注意什么", "relevant_topics": ["南普陀寺"], "has_relevant": true, "label_status": "final", "note": "新增：双演示城市覆盖"}
+{"query_id": "RQ-34", "city_code": "350200", "query": "厦门胡里山炮台门票多少钱", "relevant_topics": ["胡里山炮台"], "has_relevant": true, "label_status": "final", "note": "新增：双演示城市覆盖"}
+{"query_id": "RQ-35", "city_code": "350200", "query": "厦门三天怎么安排", "relevant_topics": ["经典三日行程参考"], "has_relevant": true, "label_status": "final", "note": "新增：行程召回"}
+{"query_id": "RQ-36", "city_code": "350200", "query": "厦门住哪个区域比较方便", "relevant_topics": ["住宿区域建议"], "has_relevant": true, "label_status": "final", "note": "新增：住宿召回"}
+{"query_id": "RQ-37", "city_code": "350100", "query": "福州有什么特色小吃", "relevant_topics": ["鱼丸", "肉燕", "花生汤"], "has_relevant": true, "label_status": "final", "note": "新增：最能体现查询改写价值的宽泛查询（改写后餐饮段由第 2 升到第 1）"}

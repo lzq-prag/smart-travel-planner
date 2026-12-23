@@ -1,0 +1,36 @@
+{
+  "kind": "live_connectivity",
+  "timestamp_utc": "2026-12-15T10:21:23.393603+00:00",
+  "status": "passed",
+  "checks": [
+    {
+      "name": "llm_json",
+      "status": "passed",
+      "calls": [
+        {
+          "requested_model": "qwen3.7-plus-2026-05-26",
+          "returned_model": "qwen3.7-plus-2026-05-26",
+          "elapsed_seconds": 1.6198,
+          "request_id": "b30bc621-012e-9e2f-a162-ba996b468134"
+        }
+      ],
+      "elapsed_seconds": 1.6235,
+      "output": {
+        "status": "ok",
+        "message": "连接正常"
+      }
+    },
+    {
+      "name": "embedding",
+      "status": "passed",
+      "call": {
+        "requested_model": "qwen3.7-text-embedding-flash",
+        "returned_model": "qwen3.7-text-embedding-flash",
+        "elapsed_seconds": 0.2107,
+        "request_id": "f05abb59-9661-9e54-842b-7d0bf0dd80c0"
+      },
+      "vector_length": 1024,
+      "index_version": "city-guide-v1"
+    }
+  ]
+}
