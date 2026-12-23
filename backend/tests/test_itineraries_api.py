@@ -87,7 +87,7 @@ def revision_detail():
 
 def test_list_itineraries_shape(client, monkeypatch):
     login(client, monkeypatch)
-    monkeypatch.setattr(itinerary_store, "list_itineraries", lambda u, p, ps: ([summary()], 1))
+    monkeypatch.setattr(itinerary_store, "list_itineraries", lambda u, p, ps, city, sort: ([summary()], 1))
     response = client.get("/api/v1/itineraries")
     assert response.status_code == 200
     data = response.json()["data"]

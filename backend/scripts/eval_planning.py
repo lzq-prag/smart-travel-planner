@@ -12,6 +12,7 @@ import argparse
 import asyncio
 import json
 import sys
+from time import perf_counter
 from uuid import uuid4
 from pathlib import Path
 
@@ -149,8 +150,10 @@ async def main() -> int:
         semaphore = asyncio.Semaphore(args.concurrency)
 
         async def generate_case(case):
+            started = None
             try:
                 async with semaphore:
+                    started = perf_counter()
                     result = await run_generation({"request": case["request"]}, lambda stage: None, owner["id"])
                     revision = await asyncio.to_thread(itinerary_store.get_revision, owner["id"],
                                                        result["itinerary_id"], result["revision_id"])
@@ -164,11 +167,13 @@ async def main() -> int:
                           "budget": budget["total_fen"] == sum(item["amount_fen"] for item in budget["items"])}
                 passed = all(checks.values())
                 print(f"  [{'PASS' if passed else 'FAIL'}] {case['case_id']} {checks}")
-                return {"case_id": case["case_id"], "ok": passed, "checks": checks}
+                return {"case_id": case["case_id"], "ok": passed, "checks": checks,
+                        "elapsed_seconds": round(perf_counter() - started, 3)}
             except Exception as exc:
                 code = getattr(exc, "code", type(exc).__name__)
                 print(f"  [FAIL] {case['case_id']} {code}")
-                return {"case_id": case["case_id"], "ok": False, "error": code}
+                return {"case_id": case["case_id"], "ok": False, "error": code,
+                        "elapsed_seconds": round(perf_counter() - started, 3) if started is not None else None}
 
         try:
             evaluated = await asyncio.gather(*(generate_case(case) for case in pending))

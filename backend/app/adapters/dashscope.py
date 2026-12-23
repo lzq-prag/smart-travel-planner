@@ -59,6 +59,10 @@ class DashScopeAdapter:
                 json=payload, timeout=timeout, follow_redirects=False,
             ), timeout=timeout)
         except (TimeoutError, httpx.TimeoutException):
+            messages = payload.get("messages", [])
+            log_event("model_timeout", endpoint=path, model=payload["model"],
+                      elapsed_ms=round((perf_counter() - start) * 1000, 1),
+                      prompt_chars=sum(len(message["content"]) for message in messages))
             raise ServiceError("MODEL_TIMEOUT", "Model request timed out") from None
         except httpx.RequestError:
             raise ServiceError("DEPENDENCY_UNAVAILABLE", "Model service connection failed") from None

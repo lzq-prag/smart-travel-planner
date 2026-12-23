@@ -156,6 +156,17 @@ class TravelAIService:
                        "也不得减少必须覆盖的天。")
         result = await self.llm.generate(system, json.dumps(payload, ensure_ascii=False), Plan)
         validate_references(result.value, request, places, set(evidence))
+        if sum(item.amount_fen for item in result.value.budget_items) > request.budget_fen:
+            raise ServiceError("INVALID_PLAN", "Estimated expenses exceed the requested total budget")
+        text = " ".join([*request.preferences, request.notes])
+        lodging_requested = "住宿" in text and not any(term in text for term in (
+            "无需住宿", "不含住宿", "不安排住宿", "自行安排住宿", "已订", "已预订", "不住宿", "另计住宿",
+            "最后一晚", "末日住宿", "住亲友家",
+        ))
+        if lodging_requested and request.days > 1:
+            nights = sorted(a.day_index for a in result.value.activities if a.kind == "stay")
+            if nights != list(range(1, request.days)):
+                raise ServiceError("INVALID_PLAN", "Accommodation does not cover the requested overnight stays")
         return result
 
     async def edit(self, request: TripRequest, base: Plan, day_index: int, instruction: str,

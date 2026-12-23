@@ -124,7 +124,9 @@ const exportStatuses = { queued: '排队中', running: '生成中', ready: '可�
 const exportFormats: Record<Schema['ExportView']['format'], string> = { markdown: 'Markdown', pdf: 'PDF', ics: '日历（.ics）' }
 const shareStatuses = { active: '有效', revoked: '已撤销', expired: '已过期' }
 const categoryOrder = ['transport', 'stay', 'food', 'ticket', 'other'] as const
-const candidateLocks = computed(() => revision.value ? readDraft<string[]>('candidate-locks:' + revision.value.id) ?? [] : [])
+const candidateLocks = computed(() => revision.value
+  ? revision.value.edit_diff?.locked_activity_keys ?? readDraft<string[]>('candidate-locks:' + revision.value.id) ?? []
+  : [])
 const parentError = ref(false)
 function fallbackPhoto(event: Event) {
   const image = event.target as HTMLImageElement

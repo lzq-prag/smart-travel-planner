@@ -214,6 +214,22 @@ def apply_catalog(plan: Plan, request: TripRequest, places: list[Place], evidenc
     user_text = " ".join([request.notes, *request.preferences])
     # 明确指定住宿宗教饮食过敏以及饮食限制时，不替用户换地点。
     flexible = not any(word in user_text for word in ("指定","必须","不要换","过敏","清真","素食","不吃","忌口","自带","已订","已预订","酒店"))
+    def requested(quote):
+        return any(normalize(name) in normalize(user_text) for name in quote["poi_names"]) or (
+            normalize(quote["name"]) in normalize(user_text))
+
+    def replace_provider(activity, cost, key, quote):
+        nonlocal total
+        total += quote["total_fen"] - cost.amount_fen
+        activity.poi_id = quote["poi_id"]
+        activity.title = quote["name"] + ("住宿" if activity.kind == "stay" else "特色餐饮")
+        activity.evidence_ids = [key]
+        activity.transport_note = "核对与当日相邻活动的交通"
+        cost.amount_fen = quote["total_fen"]
+        cost.basis = (f"价格库参考：{quote['amount_fen']/100:.2f}元×{quote['quantity']}"
+                      + ("间（两人一间暂估）" if quote["unit"] == "room_night" else "人")
+                      + "；请下单前核对")
+
     selected_lodging = None
     selected_ticket_groups = set()
     fixed_stays = {a.poi_id for a in plan.activities if a.kind == "stay" and a.poi_id}
@@ -274,8 +290,8 @@ def apply_catalog(plan: Plan, request: TripRequest, places: list[Place], evidenc
         if a.kind == "stay":
             selected_lodging = quote["poi_id"]
     # If a multi-day itinerary has already chosen a verified hotel, reuse it for omitted
-    # nights only when the traveler has not asked for separate lodging and cost fits.
-    # This completes a genuine overnight arrangement rather than raising an existing price.
+    # nights when the traveler has not asked for separate lodging. Reserve the actual
+    # sourced cost before the budget rebalance below.
     if flexible and request.days > 1 and selected_lodging and len(fixed_stays) <= 1:
         lodging = next(((key,q) for key,q in priced.items()
                         if q["poi_id"] == selected_lodging and q["category"] == "stay"), None)
@@ -283,8 +299,6 @@ def apply_catalog(plan: Plan, request: TripRequest, places: list[Place], evidenc
             key, quote = lodging
             for day in range(1, request.days):
                 if any(a.kind == "stay" and a.day_index == day for a in plan.activities):
-                    continue
-                if total + quote["total_fen"] > request.budget_fen:
                     continue
                 orders = [a.order_index for a in plan.activities if a.day_index == day]
                 if not orders:
@@ -301,26 +315,43 @@ def apply_catalog(plan: Plan, request: TripRequest, places: list[Place], evidenc
                     basis=f"价格库参考：{quote['amount_fen']/100:.2f}元×{quote['quantity']}间（两人一间暂估）；请下单前核对"))
                 total += quote["total_fen"]
             plan.activities.sort(key=lambda a: (a.day_index, a.order_index))
+    # When verified prices exceed the model estimate, choose eligible nearby
+    # providers before rejecting the plan. Source amounts are never reduced.
+    if flexible and total > request.budget_fen:
+        stays = [a for a in plan.activities if a.kind == "stay"]
+        stay_costs = [next((b for b in plan.budget_items if b.activity_key == a.activity_key
+                           and b.category == "stay"), None) for a in stays]
+        if stays and len({a.poi_id for a in stays}) == 1 and all(stay_costs):
+            old = next((priced[ref] for ref in stays[0].evidence_ids if ref in priced), None)
+            if old and not requested(old):
+                cheaper = [(key, q) for key, q in priced.items() if q["category"] == "stay"
+                           and q["total_fen"] < min(b.amount_fen for b in stay_costs)
+                           and _distance(by_poi[old["poi_id"]], by_poi[q["poi_id"]]) <= 3
+                           and all(_eligible(q, a, request) for a in stays)]
+                if cheaper:
+                    key, quote = min(cheaper, key=lambda pair: pair[1]["total_fen"])
+                    for activity, cost in zip(stays, stay_costs, strict=True):
+                        replace_provider(activity, cost, key, quote)
+        for activity in plan.activities:
+            if total <= request.budget_fen:
+                break
+            if activity.kind != "meal" or activity.poi_id not in by_poi:
+                continue
+            cost = next((b for b in plan.budget_items if b.activity_key == activity.activity_key
+                         and b.category == "food"), None)
+            old = next((priced[ref] for ref in activity.evidence_ids if ref in priced), None)
+            if not cost or not old or requested(old):
+                continue
+            cheaper = [(key, q) for key, q in priced.items() if q["category"] == "food"
+                       and q["total_fen"] < cost.amount_fen and _eligible(q, activity, request)
+                       and _distance(by_poi[activity.poi_id], by_poi[q["poi_id"]]) <= 1.5]
+            if cheaper:
+                key, quote = min(cheaper, key=lambda pair: pair[1]["total_fen"])
+                replace_provider(activity, cost, key, quote)
     # Comfort plans may prefer a higher-quality, sourced accommodation and one
     # local signature meal. Only swap model-selected priced providers when the
     # user did not request a named provider and the replacement is nearby.
     if flexible and guidance["style"] == "comfort" and total < guidance["recommended_total_fen"]:
-        def requested(quote):
-            return any(normalize(name) in normalize(user_text) for name in quote["poi_names"]) or (
-                normalize(quote["name"]) in normalize(user_text))
-
-        def replace_provider(activity, cost, key, quote):
-            nonlocal total
-            total += quote["total_fen"] - cost.amount_fen
-            activity.poi_id = quote["poi_id"]
-            activity.title = quote["name"] + ("住宿" if activity.kind == "stay" else "特色餐饮")
-            activity.evidence_ids = [key]
-            activity.transport_note = "核对与当日相邻活动的交通"
-            cost.amount_fen = quote["total_fen"]
-            cost.basis = (f"价格库参考：{quote['amount_fen']/100:.2f}元×{quote['quantity']}"
-                          + ("间（两人一间暂估）" if quote["unit"] == "room_night" else "人")
-                          + "；请下单前核对")
-
         stays = [a for a in plan.activities if a.kind == "stay" and a.day_index < request.days]
         if len(stays) == request.days - 1 and len({a.poi_id for a in stays}) == 1 and stays:
             old = next((priced[ref] for ref in stays[0].evidence_ids if ref in priced), None)

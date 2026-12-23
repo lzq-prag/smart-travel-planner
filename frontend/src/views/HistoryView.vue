@@ -9,11 +9,9 @@ import MapCanvas from '../components/MapCanvas.vue'
 import { cities, scenery, vReveal } from '../journey'
 
 const footprints = ref(false), selected = ref<string|null>(null), collecting = ref(false), incomplete = ref(false)
-const pages = new Map<string, number>()
 async function locate(code:string){
-  const dest=pages.get(code)
-  if(dest && dest!==page.value)await load(dest)
   filterCity.value = code
+  await load(1)
   await new Promise<void>(resolve=>requestAnimationFrame(()=>resolve()))
   document.querySelector<HTMLAnchorElement>('[data-city="'+code+'"] a')?.focus()
 }
@@ -29,17 +27,15 @@ async function collect() {
   collecting.value = true
   incomplete.value = false
   selected.value = null
-  const codes = new Set(history.value.items.map(item => item.city_code))
-  pages.clear()
-  codes.forEach(code=>pages.set(code,page.value))
-  cityCodes.value = [...codes]
+  const codes = new Set<string>()
   try {
-    const count = Math.ceil(history.value.total/history.value.page_size)
-    for (let n=1;n<=count;n++) {
-      if (n===page.value) continue
-      const batch = await api<Schema['ItineraryPage']>('/itineraries?page='+n, {signal})
+    const first = await api<Schema['ItineraryPage']>('/itineraries?page=1&page_size=50', {signal})
+    first.items.forEach(item=>codes.add(item.city_code))
+    const count = Math.ceil(first.total/first.page_size)
+    for (let n=2;n<=count;n++) {
+      const batch = await api<Schema['ItineraryPage']>('/itineraries?page='+n+'&page_size=50', {signal})
       if (signal.aborted) return
-      batch.items.forEach(item=>{codes.add(item.city_code);if(!pages.has(item.city_code))pages.set(item.city_code,n)})
+      batch.items.forEach(item=>codes.add(item.city_code))
     }
     cityCodes.value = [...codes]
   } catch { if (!signal.aborted) incomplete.value=true }
@@ -59,12 +55,8 @@ let detailController: AbortController | undefined
 const cityNames = ref<Record<string, string>>({})
 const filterCity = ref('')
 const dateSort = ref<'latest'|'earliest'>('latest')
-const filtered = computed(() => [...(history.value?.items ?? [])]
-  .filter(item => !filterCity.value || item.city_code === filterCity.value)
-  .sort((a,b) => dateSort.value === 'earliest'
-    ? (a.start_date ?? '9999').localeCompare(b.start_date ?? '9999')
-    : (b.start_date ?? '').localeCompare(a.start_date ?? '')))
-const availableCities = computed(() => [...new Set(history.value?.items.map(item=>item.city_code) ?? [])])
+const filtered = computed(() => history.value?.items ?? [])
+const availableCities = computed(() => Object.keys(cityNames.value))
 let pageLoad = 0
 onUnmounted(() => { ++pageLoad; collection?.abort(); detailController?.abort() })
 async function load(next = page.value) {
@@ -74,13 +66,13 @@ async function load(next = page.value) {
   busy.value = true
   error.value = ''
   try {
-    const result = await api<Schema['ItineraryPage']>('/itineraries?page=' + next, {signal})
+    const params = new URLSearchParams({page: String(next), date_sort: dateSort.value})
+    if (filterCity.value) params.set('city_code', filterCity.value)
+    const result = await api<Schema['ItineraryPage']>('/itineraries?' + params, {signal})
     if (requestId !== pageLoad) return
     history.value = result
     page.value = next
-    if (filterCity.value && !result.items.some(item=>item.city_code===filterCity.value)) filterCity.value = ''
     details.value = {}
-    if (footprints.value) void collect()
     const remaining = [...history.value.items]
     async function readSummary() {
       while (requestId === pageLoad && remaining.length) {
@@ -147,12 +139,12 @@ onMounted(() => {
     <p v-if="error" role="alert" class="error">{{ error }} <button class="secondary" @click="load()">重试</button></p>
     <p v-if="busy" class="skeleton" role="status">加载中…</p>
     <div v-else-if="history && !history.items.length" class="cover"><img src="/scenery/lake.webp" alt="雪山湖畔"><h2>下一段旅程，从这里开始</h2>
-      <p>还没有已确认的行程。</p>
+      <p>{{ filterCity ? '该城市暂无已确认行程。' : '还没有已确认的行程。' }}</p>
       <RouterLink class="button" to="/plan/new">去新建行程</RouterLink>
     </div>
-    <div v-if="history?.items.length" class="panel history-filters">
-      <label>本页城市 <select v-model="filterCity"><option value="">所有城市</option><option v-for="code in availableCities" :key="code" :value="code">{{ cityNames[code] ?? cities.find(c=>c.code===code)?.name ?? code }}</option></select></label>
-      <label>本页出发日期 <select v-model="dateSort"><option value="latest">较晚日期优先</option><option value="earliest">较早日期优先</option></select></label>
+    <div v-if="history" class="panel history-filters">
+      <label>城市 <select v-model="filterCity" @change="load(1)"><option value="">所有城市</option><option v-for="code in availableCities" :key="code" :value="code">{{ cityNames[code] ?? code }}</option></select></label>
+      <label>出发日期 <select v-model="dateSort" @change="load(1)"><option value="latest">较晚日期优先</option><option value="earliest">较早日期优先</option></select></label>
     </div>
     <ul v-if="history?.items.length" class="gallery">
       <li v-for="(item,index) in filtered"  :key="item.id" :data-city="item.city_code" v-reveal class="panel reveal" :style="{ '--i':index%3 }">

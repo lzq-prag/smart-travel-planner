@@ -707,6 +707,8 @@ export interface paths {
                 query?: {
                     page?: components["parameters"]["Page"];
                     page_size?: components["parameters"]["PageSize"];
+                    city_code?: string;
+                    date_sort?: "updated" | "latest" | "earliest";
                 };
                 header?: never;
                 path?: never;
@@ -1841,6 +1843,8 @@ export interface components {
             added_activity_keys: string[];
             removed_activity_keys: string[];
             updated_activity_keys: string[];
+            /** @description 本次编辑提交时锁定的活动键；无历史任务记录时省略。 */
+            locked_activity_keys?: string[];
             summary: string;
             /** @description 候选总额减基准总额，服务端计算，可为负；仅费用变化时活动差异集合可为空。 */
             budget_delta_fen: number;

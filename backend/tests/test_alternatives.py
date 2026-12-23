@@ -52,6 +52,17 @@ def test_prompt():
     assert instruction in styled.args[0] and "不得违反" in styled.args[0]
 
 
+def test_generation_rejects_over_budget_after_price_adjustment():
+    oversized = plan()
+    oversized.budget_items[0].amount_fen = REQUEST.budget_fen + 1
+    fake = AsyncMock()
+    fake.generate.return_value = StructuredResult(oversized, ())
+    place = Place(poi_id="p", city_code="350200", name="公园", address="", lng=118, lat=24)
+    with pytest.raises(ServiceError) as exc:
+        asyncio.run(TravelAIService(fake).generate(REQUEST, [place], {}))
+    assert exc.value.code == "INVALID_PLAN"
+
+
 @pytest.mark.parametrize("failure_code", [None, "INVALID_MODEL_OUTPUT", "INVALID_PLAN", "MODEL_TIMEOUT"])
 def test_parallel_selection(monkeypatch, failure_code):
     log = Mock()

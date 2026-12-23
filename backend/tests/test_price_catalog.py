@@ -61,6 +61,28 @@ def test_snapshot_price_replaces_model_numbers_and_restores_overnight():
     assert all(alias in rows for values in recommended.values() for alias in values)
 
 
+def test_budget_rebalance_preserves_two_sourced_room_nights():
+    request, places, _ = fixtures()
+    request.budget_fen = 65000
+    cheaper = next(r for r in load_catalog("350100") if r.id == "hotel_tituo")
+    places.append(Place(poi_id=cheaper.id, city_code="350100", name=cheaper.poi_names[0],
+                        address="", lng=119.3, lat=26.08))
+    evidence = evidence_for(request, places, today=TODAY)
+    plan = Plan(activities=[
+        dict(activity_key="d1a1", day_index=1, order_index=1, kind="stay", title="福州香格里拉住宿",
+             poi_id="hotel_shangri", duration_min=30, evidence_ids=[], transport_note="入住"),
+        dict(activity_key="d2a1", day_index=2, order_index=1, kind="free", title="自由活动",
+             start_time="10:00", end_time="11:00", duration_min=60, evidence_ids=[], transport_note="自由"),
+        dict(activity_key="d3a1", day_index=3, order_index=1, kind="free", title="返程",
+             start_time="10:00", end_time="11:00", duration_min=60, evidence_ids=[], transport_note="自由"),
+    ], budget_items=[dict(day_index=1, activity_key="d1a1", category="stay", amount_fen=20000, basis="估价")], warnings=[])
+    apply_catalog(plan, request, places, evidence, budget_guidance(request.model_dump(), ""))
+    stays = [a for a in plan.activities if a.kind == "stay"]
+    assert [a.day_index for a in stays] == [1, 2]
+    assert {a.poi_id for a in stays} == {cheaper.id}
+    assert sum(b.amount_fen for b in plan.budget_items) == cheaper.amount_fen * 2
+
+
 def test_free_visit_does_not_receive_ticket_quote():
     request, places, evidence = fixtures()
     plan = Plan(activities=[

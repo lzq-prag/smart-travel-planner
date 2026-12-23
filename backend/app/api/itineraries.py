@@ -192,9 +192,11 @@ async def list_itineraries(
     user: dict = Depends(current_user),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=50),
+    city_code: str | None = Query(None, pattern=r"^\d{6}$"),
+    date_sort: str = Query("updated", pattern=r"^(updated|latest|earliest)$"),
 ):
     items, total = await asyncio.to_thread(
-        itinerary_store.list_itineraries, user["user_id"], page, page_size
+        itinerary_store.list_itineraries, user["user_id"], page, page_size, city_code, date_sort
     )
     return envelope({"items": items, "page": page, "page_size": page_size, "total": total}, request)
 

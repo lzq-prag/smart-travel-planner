@@ -21,24 +21,31 @@ def _iso(value):
     return value.isoformat() if value is not None else None
 
 
-def list_itineraries(user_id: str, page: int, page_size: int):
+def list_itineraries(user_id: str, page: int, page_size: int, city_code=None, date_sort="updated"):
     offset = (page - 1) * page_size
+    order = {
+        "updated": "i.updated_at desc, i.id",
+        "latest": "start_date desc nulls last, i.updated_at desc, i.id",
+        "earliest": "start_date asc nulls last, i.updated_at desc, i.id",
+    }[date_sort]
     with _connect() as conn, conn.cursor() as cur:
         cur.execute(
             """select count(*) from itineraries
-               where owner_user_id = %s and deleted_at is null and status = 'confirmed'""",
-            (user_id,),
+               where owner_user_id = %s and deleted_at is null and status = 'confirmed'
+                 and (%s::text is null or city_code = %s)""",
+            (user_id, city_code, city_code),
         )
         total = cur.fetchone()[0]
         cur.execute(
-            """select i.id, i.title, i.city_code, i.status, i.current_revision_id, i.updated_at,
+            f"""select i.id, i.title, i.city_code, i.status, i.current_revision_id, i.updated_at,
                       r.request_snapshot ->> 'start_date' as start_date
                from itineraries i
                left join revisions r on r.id = i.current_revision_id
                where i.owner_user_id = %s and i.deleted_at is null and i.status = 'confirmed'
-               order by i.updated_at desc
+                 and (%s::text is null or i.city_code = %s)
+               order by {order}
                limit %s offset %s""",
-            (user_id, page_size, offset),
+            (user_id, city_code, city_code, page_size, offset),
         )
         rows = cur.fetchall()
     items = [
@@ -205,6 +212,8 @@ def get_revision(user_id: str, itinerary_id: str, revision_id: str):
             locked = scope[1] if scope and isinstance(scope[1], list) else []
             edit_diff = _edit_diff(cur, rev_id, parent_revision_id, edit_day, summary, activities,
                                    budget_rows, locked)
+            if edit_diff is not None and scope:
+                edit_diff["locked_activity_keys"] = locked
 
     evidence_ids = {str(row[0]) for row in evidence_rows}
     days = _build_days(activities, request.start_date, evidence_ids)

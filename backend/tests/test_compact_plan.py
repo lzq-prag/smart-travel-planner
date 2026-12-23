@@ -59,6 +59,15 @@ def test_restore_references_and_daily_amounts():
     assert plan.warnings == ["提醒"]
 
 
+def test_schedule_rows_are_ordered_by_time_before_writing():
+    rows = sample()
+    rows["activities"] = [rows["activities"][2], rows["activities"][1],
+                          rows["activities"][0], rows["activities"][3]]
+    plan = generate(rows)
+    assert [a.kind for a in plan.activities] == ["attraction", "meal", "stay", "free"]
+    assert [b.amount_fen for b in plan.budget_items[:4]] == [8000, 9000, 20000, 0]
+
+
 @pytest.mark.parametrize("column,value", [(6, 80), (9, -1), (9, "8000"), (4, None), (1, "unknown")])
 def test_malformed_rows_fail_inside_adapter_validation(column, value):
     rows = sample()
@@ -139,3 +148,15 @@ def test_stay_overnight_minutes_normalized_to_check_in():
     rows = sample()
     rows["activities"][2][6] = 1441
     assert generate(rows).activities[2].duration_min == 30
+
+
+def test_requested_landmark_warning_distinguishes_missing_candidate_and_omission():
+    request = TripRequest(city_code="350100", days=2, people=2, budget_fen=100000,
+                          preferences=["闽江夜景", "上下杭", "烟台山"], notes="不去烟台山")
+    targets = generation.requested_landmarks(request)
+    assert set(targets) == {"闽江夜游", "上下杭"}
+    place = Place(poi_id="p", city_code="350100", name="上下杭历史文化街区", address="", lng=119.3, lat=26)
+    plan = generate(sample())
+    generation.landmark_warnings(plan, [place], targets)
+    assert any("上下杭" in warning and "已获得同城候选" in warning for warning in plan.warnings)
+    assert any("闽江夜游" in warning and "未匹配" in warning for warning in plan.warnings)

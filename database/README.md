@@ -4,35 +4,7 @@ PostgreSQL 17.12 + pgvector 0.8.0。迁移文件**按编号顺序各执行一次
 
 常驻 Worker 每 10 秒续租和检查过期任务，30 秒无心跳的任务标记为中断。使用 `python -m scripts.run_worker --retention` 可额外启用每小时物理清理，范围为 24 小时以上的未保存草稿、无依赖候选和已过期导出文件，以及过期 7 天以上的会话和旧日志。已有确认版和仍被引用的版本会保留。
 
-**本机状态（2026-12-18）**：`travel` 库已执行至 011，确认 14 张表（含 `share_links`）、17 个城市、`chunks.embedding` 为 `vector(1024)`，近邻查询（`<->`）已验证可用。**不要重复执行迁移**，否则会因对象已存在而失败。
-
-## 本机环境
-
-| 项 | 值 |
-| --- | --- |
-| 程序目录 | `D:\pg17\pgsql`（官方 zip 版，17.12，未注册 Windows 服务） |
-| 数据目录 | `D:\pg17\data`（`initdb` 初始化，UTF-8，`--locale=C`） |
-| 日志 | `D:\pg17\logs\server.log` |
-| 端口 / 库 | `127.0.0.1:5432` / `travel` |
-| 超级用户 | `postgres`（密码见 `D:\pg17\db-password.txt`，同时写入项目 `.env` 的 `DATABASE_URL`；本机开发库为弱口令，服务只监听 127.0.0.1） |
-| 扩展 | pgvector 0.8.0，从源码用 VS2022（MSVC 14.44 / SDK 10.0.26100）编译安装 |
-
-启动与停止（任选其一）：
-
-```powershell
-# 推荐：脚本封装了“分离启动”，不会卡住当前终端
-powershell -NoProfile -ExecutionPolicy Bypass -File database\db.ps1 start
-powershell -NoProfile -ExecutionPolicy Bypass -File database\db.ps1 status
-powershell -NoProfile -ExecutionPolicy Bypass -File database\db.ps1 stop
-```
-
-```powershell
-# 直接调用（注意：在 PowerShell 里前台调用 pg_ctl start 会因句柄继承而挂住）
-D:\pg17\pgsql\bin\pg_ctl.exe -D D:\pg17\data -l D:\pg17\logs\server.log -w start
-```
-
-> 未注册 Windows 服务 = 开机不会自启，每次开发前执行一次 `db.ps1 start`。若要注册服务（需管理员）：
-> `D:\pg17\pgsql\bin\pg_ctl.exe register -N postgresql-17 -D D:\pg17\data`
+新环境请先安装 PostgreSQL 17 及匹配版本的 pgvector 扩展，创建独立开发数据库和专用账号；连接串配置到项目根目录 `.env`。请将 PostgreSQL 客户端加入 PATH。
 
 ## 执行顺序
 
@@ -53,12 +25,12 @@ D:\pg17\pgsql\bin\pg_ctl.exe -D D:\pg17\data -l D:\pg17\logs\server.log -w start
 **新建环境**（换机器、重建库）时按序执行：
 
 ```powershell
-$env:PGPASSWORD = (Get-Content D:\pg17\db-password.txt | Select-Object -First 1) -replace '^postgres 密码: ',''
-$env:PGCLIENTENCODING = 'UTF8'
-$psql = 'D:\pg17\pgsql\bin\psql.exe'
-& $psql -h 127.0.0.1 -U postgres -d postgres -c "CREATE DATABASE travel ENCODING 'UTF8' TEMPLATE template0;"
-foreach ($f in '001_knowledge_base.sql','002_users.sql','003_catalog.sql','004_itinerary.sql','005_cities_guides.sql','006_cities_extra.sql','007_poi_photos.sql','008_revision_edit_scope.sql','009_export_ics.sql','010_share_links.sql','011_jobs_result_meta.sql') {
-    & $psql -h 127.0.0.1 -U postgres -d travel -v ON_ERROR_STOP=1 -f "database\migrations\$f"
+createuser -U postgres -P travel_app
+createdb -U postgres -O travel_app travel
+psql -U postgres -d travel -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector;"
+Get-ChildItem database/migrations/*.sql | Sort-Object Name | ForEach-Object {
+    psql -U travel_app -d travel -v ON_ERROR_STOP=1 -f $_.FullName
+    if ($LASTEXITCODE -ne 0) { throw "数据库迁移失败：$($_.Name)" }
 }
 ```
 

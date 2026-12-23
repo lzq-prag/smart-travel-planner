@@ -436,6 +436,12 @@ paths:
       parameters:
         - $ref: '#/components/parameters/Page'
         - $ref: '#/components/parameters/PageSize'
+        - name: city_code
+          in: query
+          schema: { type: string, pattern: '^\d{6}$' }
+        - name: date_sort
+          in: query
+          schema: { type: string, enum: [updated, latest, earliest], default: updated }
       responses:
         '200':
           description: 分页列表
@@ -1571,6 +1577,10 @@ components:
         added_activity_keys: { type: array, items: { type: string } }
         removed_activity_keys: { type: array, items: { type: string } }
         updated_activity_keys: { type: array, items: { type: string } }
+        locked_activity_keys:
+          type: array
+          items: { type: string }
+          description: 本次编辑提交时锁定的活动键；无历史任务记录时省略。
         summary: { type: string }
         budget_delta_fen: { type: integer, description: 候选总额减基准总额，服务端计算，可为负；仅费用变化时活动差异集合可为空。 }
 

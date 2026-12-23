@@ -9,6 +9,7 @@ def test_historical_summary():
 
 def test_mixed_warning():
     assert clean_warnings(["合计 ¥5,000，未含往返车票。"]) == ["未含往返车票"]
+    assert clean_warnings(["实际估算约19.4万元，提前预约景点。", "G3 提示需核实"]) == ["提前预约景点", "G3 提示需核实"]
 
 
 def test_coverage_and_amounts():

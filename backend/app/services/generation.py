@@ -30,6 +30,37 @@ from app.services.retrieval import retrieve
 from app.services.weather import load_weather_advice
 
 EVIDENCE_SNIPPET_CHARS = 240
+FUZHOU_LANDMARKS = {
+    "三坊七巷": ("三坊七巷", "南后街"),
+    "上下杭": ("上下杭", "上杭路", "下杭路"),
+    "烟台山": ("烟台山",),
+    "西湖公园": ("西湖公园", "福州西湖"),
+    "闽江夜游": ("闽江夜游", "闽江夜景", "闽江游船"),
+    "福道": ("福道", "福州城市森林步道"),
+    "鼓山": ("鼓山",),
+}
+
+
+def requested_landmarks(request: TripRequest) -> dict[str, tuple[str, ...]]:
+    if request.city_code != "350100":
+        return {}
+    text = " ".join([*request.preferences, request.notes])
+    return {name: aliases for name, aliases in FUZHOU_LANDMARKS.items()
+            if any(alias in text for alias in aliases)
+            and not any(prefix + alias in text for alias in aliases for prefix in ("不去", "不要去", "避开"))}
+
+
+def landmark_warnings(plan: Plan, places, targets) -> None:
+    names = {place.poi_id: place.name for place in places}
+    visited = [names.get(a.poi_id, "") for a in plan.activities if a.kind == "attraction"]
+    for name, aliases in targets.items():
+        if any(alias in place for alias in aliases for place in visited):
+            continue
+        if any(alias in place for alias in aliases for place in names.values()):
+            reason = "已获得同城候选，但本方案未排入，请核对日期、时段及剩余费用后调整。"
+        else:
+            reason = "本次地图候选中未匹配到可核验地点，暂无法安排。"
+        plan.warnings.append(f"指定景点{name}：{reason}")
 
 
 def _city_name(city_code: str) -> str:
@@ -49,11 +80,12 @@ def _has_guides(city_code: str) -> bool:
         return bool(cur.fetchone()[0])
 
 
-async def build_candidates(city_code: str):
+async def build_candidates(city_code: str, requested=()):
     extras = ("当地美食", "酒店")
     if city_code == "350100":
         extras = ("烟台山", "闽江夜游", "闽菜", "福州香格里拉")
-    return await search_candidates(city_code, keywords=DEFAULT_QUERIES + extras)
+    keywords = tuple(dict.fromkeys((*DEFAULT_QUERIES, *requested, *extras)))
+    return await search_candidates(city_code, keywords=keywords)
 
 
 def _query_text(request: TripRequest) -> str:
@@ -87,13 +119,15 @@ async def run_generation(payload: dict, on_stage, owner_user_id: str, *, job_id:
     """返回首套行程及版本引用，多方案另含 variants。失败抛 ServiceError 由 Worker 记录错误码。"""
     settings = load_settings()
     request = TripRequest.model_validate(payload["request"])
+    targets = requested_landmarks(request)
     city_name = await asyncio.to_thread(_city_name, request.city_code)
 
     on_stage("retrieve_or_candidates")
     # 地图查询与攻略召回独立。高德天气仍排在地点之后，避免瞬间增加同一服务的并发。
     guides = asyncio.create_task(_guide_evidence(request))
     try:
-        places = await build_candidates(request.city_code)
+        places = (await build_candidates(request.city_code, tuple(targets)) if targets
+                  else await build_candidates(request.city_code))
         weather_notes, weather_warnings = await load_weather_advice(request, job_id=job_id)
         evidence = await guides
         if active_records(request.city_code):
@@ -128,6 +162,7 @@ async def run_generation(payload: dict, on_stage, owner_user_id: str, *, job_id:
 
         items = await _generate_variants(count, generate_one, job_id)
         for _, plan in items:
+            landmark_warnings(plan, places, targets)
             if weather_warnings:
                 plan.warnings = list(dict.fromkeys([*plan.warnings, *weather_warnings]))
         on_stage("validate")
@@ -142,6 +177,7 @@ async def run_generation(payload: dict, on_stage, owner_user_id: str, *, job_id:
         service = TravelAIService(CompactPlanGenerator(DashScopeAdapter(settings, client)))
         generated = await service.generate(request, places, evidence, weather_notes=weather_notes)
     plan: Plan = generated.value
+    landmark_warnings(plan, places, targets)
     if weather_warnings:
         plan.warnings = list(dict.fromkeys([*plan.warnings, *weather_warnings]))
 

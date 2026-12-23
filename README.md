@@ -4,6 +4,38 @@
 
 课题名称：基于大语言模型的智能旅行规划系统。技术栈：Vue 3 + TypeScript / Python FastAPI / PostgreSQL + pgvector / 高德地图 / 阿里云百炼（Qwen 结构化输出 + 1024 维向量）。
 
+## 核心功能
+
+| 功能 | 体验 |
+| --- | --- |
+| 自然语言规划 | 自动提取目的地、天数、人数和全员预算，检查缺失信息 |
+| 三档体验 | 单方案或省钱、轻松、舒适方案对比与采用 |
+| 时间轴与地图 | 按日展示核验地点、路线示意、预算及价格依据 |
+| 局部修改 | 锁定活动，按日生成候选版本，确认或放弃 |
+| 账号与交付 | 历史筛选、版本查看、可撤销分享、Markdown/PDF/ICS 导出 |
+
+## 界面展示
+
+已有脱敏截图展示真实页面及历史真实回包重放。截图预算属于各自原始样例，最新实测见最终验收报告。
+
+![旅行规划首页（历史回放）](docs/assets/public-demo/home.png)
+
+![三方案对比（历史真实回包重放）](docs/assets/public-demo/comparison.png)
+
+[移动端对比](docs/assets/public-demo/comparison-mobile.png) · [真实地图与时间轴](docs/assets/public-demo/schedule-map.png) · [真实锁定活动及候选差异](docs/assets/public-demo/revision-diff.png)
+
+## 系统架构
+
+```mermaid
+flowchart LR
+    Web[Vue 浏览器] --> API[FastAPI]
+    API --> DB[(PostgreSQL + pgvector)]
+    Worker[独立 Worker] --> DB
+    Worker --> Model[百炼 Qwen]
+    Worker --> Map[高德地图 Web 服务]
+    Web --> JS[高德地图 JS SDK]
+```
+
 ## 当前状态
 
 | 部分 | 产物 | 状态 |
@@ -98,42 +130,79 @@ artifacts/m2/status.json     最近一次冒烟结果
 
 ## 快速开始
 
+环境需要 Python 3.12、Node.js 24、PostgreSQL 17 和已安装的 pgvector 扩展。以下是 Windows PowerShell 示例。
+
+### 1. 安装依赖
+
 ```powershell
-# 1. 后端依赖（Python 3.12，独立虚拟环境，不继承系统包）
+git clone https://github.com/lzq-prag/smart-travel-planner.git
+cd smart-travel-planner
 python -m venv .venv
 .venv\Scripts\python.exe -m pip install -r backend/requirements.lock.txt
 .venv\Scripts\python.exe -m pip install --no-deps -e "backend[test,dev]"
-
-# 2. 配置：复制 .env.example 为 .env，填入 DASHSCOPE_API_KEY 与 AMAP_API_KEY（两者均已具备）
-if (-not (Test-Path .env)) { Copy-Item .env.example .env }
-
-# 3. 离线测试（不访问网络）
-.venv\Scripts\python.exe -m pytest -q backend/tests
-
-# 4. 真实连通性冒烟（需要密钥）
-Push-Location backend
-..\.venv\Scripts\python.exe -m scripts.smoke_ai --output ../artifacts/m2/status.json
-Pop-Location
-
-# 5. 数据库（本机已初始化并执行过迁移，日常只需启动服务）
-powershell -NoProfile -ExecutionPolicy Bypass -File database\db.ps1 start
-powershell -NoProfile -ExecutionPolicy Bypass -File database\db.ps1 status
-# 连接串在 .env 的 DATABASE_URL。新建或既有库升级按 database/README.md 的最新迁移说明执行，不重复执行已应用的迁移。
-
-# 6. 前端（Node.js 24 + npm；首次安装或从 Git 恢复时执行 npm ci）
-Push-Location frontend
-npm.cmd ci
-npm.cmd run lint        # ESLint 9 flat config，检查 src 下页面与请求层
-npm.cmd run build       # vue-tsc 类型检查 + vite 构建
-npm.cmd run dev
-# 浏览器访问 http://127.0.0.1:5173；Ctrl+C 停止后执行 Pop-Location
+npm.cmd --prefix frontend ci
 ```
 
-后端依赖版本记录在 `backend/requirements.lock.txt`（Python 3.12 / Windows 环境快照），前端版本由 `frontend/package-lock.json` 锁定。更新依赖后应重新验证并更新锁文件。前端类型检查、代码检查、构建和接口类型生成命令见 `frontend/README.md`。业务联调需要同时启动数据库、后端（`uvicorn app.main:app --port 8000`，在 `backend/` 下执行）与 Worker（`python -m scripts.run_worker`）；只起后端时任务会一直停在 `queued`。
+### 2. 初始化数据库
+
+先安装与 PostgreSQL 版本匹配的 pgvector，再创建开发数据库和专用账号。下面假设 PostgreSQL 客户端已加入 PATH。
+
+```powershell
+createuser -U postgres -P travel_app
+createdb -U postgres -O travel_app travel
+psql -U postgres -d travel -v ON_ERROR_STOP=1 -c "CREATE EXTENSION IF NOT EXISTS vector;"
+Get-ChildItem database/migrations/*.sql | Sort-Object Name | ForEach-Object {
+    psql -U travel_app -d travel -v ON_ERROR_STOP=1 -f $_.FullName
+    if ($LASTEXITCODE -ne 0) { throw "数据库迁移失败：$($_.Name)" }
+}
+```
+
+迁移只执行一次。升级已有库时执行尚未应用的文件，详情见 [database/README.md](database/README.md)。
+
+### 3. 配置与攻略导入
+
+```powershell
+Copy-Item .env.example .env
+Copy-Item frontend/.env.example frontend/.env.local
+```
+
+在根目录 `.env` 中填写自己的 `DATABASE_URL`、`SESSION_SECRET`、`DASHSCOPE_API_KEY`、`AMAP_API_KEY`。使用安全随机会话密钥（可运行 `python -c "import secrets; print(secrets.token_hex(32))"` 生成），数据库密码中的特殊字符按 URL 编码。前端 `.env.local` 可选配置自己的 `VITE_AMAP_JS_KEY` 和 `VITE_AMAP_JS_SECURITY`，用于在线地图。
+
+```powershell
+.venv\Scripts\python.exe -m backend.scripts.ingest_guides
+.venv\Scripts\python.exe -m backend.scripts.smoke_ai --output artifacts/m2/status.json
+```
+
+攻略导入和冒烟使用真实百炼接口，需要模型访问权限与额度。未导入攻略时使用地图候选降级分支。
+
+### 4. 启动三个进程
+
+在项目根目录分别打开三个终端执行。
+
+```powershell
+# 终端 1：API
+.venv\Scripts\python.exe -m uvicorn app.main:app --host 127.0.0.1 --port 8000
+# 终端 2：Worker
+.venv\Scripts\python.exe -m backend.scripts.run_worker
+# 终端 3：前端
+npm.cmd --prefix frontend run dev
+```
+
+访问 http://127.0.0.1:5173 注册并登录。API 健康检查路径为 `/api/v1/health`，接口契约见 [OpenAPI](docs/openapi.yaml)。只启动 API 时异步任务会停留在排队状态。
+
+### 5. 回归验证
+
+```powershell
+.venv\Scripts\python.exe -m pytest -q backend/tests
+npm.cmd --prefix frontend run lint
+npm.cmd --prefix frontend run build
+```
+
+部分数据库集成测试需要可用的已迁移开发库和历史地点目录。真实规划评测说明见 [F10 评估报告](docs/F10评估报告.md)。
 
 ## 已冻结的决策
 
-完整清单见设计文档附录 B，以下为影响编码的几条：
+影响代码和运行的主要约定如下。
 
 - **账号**：用户名密码登录与修改密码，历史长期保存在账号下，换设备可见；不做找回密码、验证、第三方登录、角色分级。
 - **模型**：`qwen3.7-plus-2026-05-26`（快照）、`qwen3.7-text-embedding-flash`（官方 ID，无日期后缀；默认输出 1024 维）、1024 维、单次 60 秒、总 90 秒；配置层强制，无 fallback，换模型必须先改文档。
@@ -143,17 +212,21 @@ npm.cmd run dev
 
 ## 已知风险
 
-1. **规划样例验收**：2026-12-17 全量真实生成首轮通过 14/25，串行复跑失败项后累计通过 16/25。其余 9 条模型超时。单日编辑采用目标日输出后，20 次串行复测 P95 为 29.3 秒，达到 30 秒目标。
+1. **规划样例验收**：2026-12-17 全量真实生成首轮通过 14/25，串行复跑失败项后累计通过 16/25。2026-12-23 定向真实复测其余九条全部成功（均值 33.062 秒、最近秩 P95 45.213 秒），跨轮累计 25/25。单日编辑采用目标日输出后，20 次串行复测 P95 为 29.3 秒，达到 30 秒目标。
 2. **密钥管理**：通过本地 `.env` 设置百炼、高德和会话密钥，生产环境使用独立密钥；更换配置后可重跑 `scripts.smoke_ai`。
 4. **语料覆盖**：7 个城市有攻略（福州、厦门、北京、成都、大理、三亚、西安），其余 10 个城市走高德候选分支，属设计内降级；扩大证据链覆盖需补语料并更新 `documents.license_note`。
-5. **图片外链**：高德 `store.is.autonavi.com` 的真实图片已通过 HTTPS 核查，`itinerary_store.py` 在地点照片响应处改写该域名的 HTTP URL。目标 HTTPS 部署仍需实际浏览器验证，其他图片域名需单独核查。详情见 `docs/密钥轮换与上线检查清单.md`。
-6. **测试基线**：2026-12-21 实际执行 `.venv\Scripts\python.exe -m pytest -q backend/tests`，344 项通过、零跳过，58.94 秒；有一条 Starlette TestClient 依赖弃用警告。前端 lint 与生产构建此前通过，本次仅复测后端。
+5. **图片外链**：高德 `store.is.autonavi.com` 的真实图片已通过 HTTPS 核查，`itinerary_store.py` 在地点照片响应处改写该域名的 HTTP URL。目标 HTTPS 部署仍需实际浏览器验证，其他图片域名需单独核查。上线时按自己的 HTTPS 环境验证图片和地图。
+6. **测试基线**：2026-12-21 实际执行 `.venv\Scripts\python.exe -m pytest -q backend/tests`，344 项通过、零跳过，58.94 秒；有一条 Starlette TestClient 依赖弃用警告。2026-12-23 全量回归 349 项通过、前端 lint 和 build 通过。
 
 ## 变更纪律
 
 - 需求或接口变更：先改设计文档与 `docs/openapi.yaml`，再改代码与测试；错误码新增必须在附录 A 登记。
 - 评测集冻结后只增不改；新增样例另立版本文件并说明原因。
 - `.env`、密钥、日志与导出的用户数据不提交；错误响应不得包含密钥、提示词或供应商原始文本。
+
+## 最终验收
+
+[最终质量优化与交付验收报告](docs/最终质量优化与交付验收报告.md)。
 
 ## 数据合规
 

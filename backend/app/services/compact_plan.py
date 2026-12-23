@@ -20,13 +20,19 @@ FORMAT = (
     "证据编号数组,简短交通说明,该活动全员费用分,估价依据]。activity_key与顺序由系统按行生成。"
     "景点费用为门票，餐食为餐费，住宿为房费，free为其他费用。"
     "daily 每行：[天序号,transport或other,全员费用分,估价依据]，每天单列交通，勿重复计费。"
-    "每天覆盖游览和用餐，非末日安排住宿，每个非末日必须且仅有一项stay（每晚一间夜费用），每个stay固定duration_min=30（仅办理入住时长，不是过夜分钟数），尊重指定地点、节奏、出发时间和预算。"
-    "attraction第4列严禁null，必须提供places已有的P编号且名称与该地点相符；没有候选的景点不得编造编号，"
+    "每天覆盖游览和用餐，通常D天只需D-1晚住宿：第1至D-1天每天恰好一项stay，即使连住同一酒店也分别列房费；"
+    "末日退房不列stay或房费。仅当用户明确要求另计住宿或已有住宿时例外，并在warnings说明。"
+    "stay的duration_min=30仅表示入住办理。先预留全部房费、每餐和市内交通，再选付费体验。"
+    "尊重指定地点、节奏、出发时间和预算。轻松节奏优先每天2至3个景点，正常3至4个，紧凑按需求增加，"
+    "勿拆分同一地点为多个活动凑数量；有指定景点时优先覆盖。未安排的指定景点逐项说明实际原因。"
+    "attraction第4列严禁null，必须提供places已有的P编号且名称与该地点相符；酒店和餐馆仅用于对应餐宿活动，"
+    "不把它们充作景点。不重复游览同一景点，除非用户要求。没有候选的景点不得编造编号，"
     "只可在warnings提示。用餐与住宿没有对应地点用null。逐日检查时段不重叠、衔接顺路。"
     "预算是上限，不凑满。逐日核对餐次、住宿夜数、门票和市内交通；金额按全员计算，"
-    "单价乘人数或间数须与合计相符。未含早餐、返程日正餐等必要开销时在warnings说明。"
+    "单价乘人数或间数须与合计相符。完整日安排早餐、午餐、晚餐，首末日按实际出发返程安排；"
+    "酒店含早餐仅在来源适用条件明确时免单列。未含早餐、返程日正餐等必要开销时在warnings说明。"
     "预算参考额度均为整数分，仅供挑选档次，不是报价；未达到参考值先检查漏项或选择偏低，无法提升时说明原因，不虚增费用。"
-    "交通建议及估价依据各尽量在12字内，保留必要换乘信息和人数。"
+    "交通建议及估价依据各尽量在12字内，保留必要换乘信息和人数。营业时间未知则提醒出发前核对，勿猜测；不虚构评分。"
     "输出只包含 activities、daily、warnings 三个字段，费用列必须是整数分。"
 )
 CATEGORIES = {"attraction": "ticket", "meal": "food", "stay": "stay", "free": "other"}
@@ -60,7 +66,8 @@ class PlanRows(StrictObject):
     def expand(self) -> Plan:
         order = Counter()
         activities, costs = [], []
-        for day, kind, title, poi, start, end, minutes, refs, note, price, basis in self.activities:
+        rows = sorted(self.activities, key=lambda row: (row[0], row[4] is None, row[4] or time.max))
+        for day, kind, title, poi, start, end, minutes, refs, note, price, basis in rows:
             # 住宿没有起止时间，duration_min 是办理入住的安排时长，
             # 不能把跨日的实际住房时长传给不跨日的 Activity。
             if kind == "stay" and start is None and end is None and minutes > 1440:
@@ -92,6 +99,10 @@ class CompactPlanGenerator:
         for i, place in enumerate(data["places"], 1):
             alias = f"P{i}"
             refs[alias] = place.pop("poi_id")
+            # All candidates have already passed the same-city filter.
+            place.pop("city_code")
+            place["lng"] = round(place["lng"], 4)
+            place["lat"] = round(place["lat"], 4)
             places[alias] = place
         for key, item in data["evidence"].items():
             if item["source_type"] == "guide":
@@ -130,13 +141,13 @@ class CompactPlanGenerator:
         if any("price_quote" in item for item in original_evidence.values()):
             apply_catalog(plan, TripRequest.model_validate(data["request"]), original_places,
                           original_evidence, guidance)
-            # Internal compact identifiers have no meaning to the traveler.
-            def expand_price_aliases(value):
-                return re.sub(r"(?<![A-Za-z0-9])C[0-9]+(?![0-9])",
-                              lambda match: original_evidence.get(refs.get(match.group(), ""), {}).get(
-                                  "title", "价格参考"), value)
-            plan.warnings = [expand_price_aliases(warning) for warning in plan.warnings]
-            for cost in plan.budget_items:
-                cost.basis = expand_price_aliases(cost.basis)
+        # Internal compact identifiers have no meaning to the traveler.
+        def expand_aliases(value):
+            return re.sub(r"(?<![A-Za-z0-9])[PGC][0-9]+(?![0-9])",
+                          lambda match: original_evidence.get(refs.get(match.group(), ""), {}).get(
+                              "title", "资料参考"), value)
+        plan.warnings = [expand_aliases(warning) for warning in plan.warnings]
+        for cost in plan.budget_items:
+            cost.basis = expand_aliases(cost.basis)
         # TravelAIService 随后对原始同城地点、证据、日期、时段及费用执行完整检查。
         return StructuredResult(plan, result.calls)

@@ -267,6 +267,30 @@ def test_locked_diff_ignores_only_renumbering(env):
                       "locked_activity_keys": ["a1"]}), "a" * 64, new))
     assert diff()["added_activity_keys"] == ["breakfast"]
     assert diff()["updated_activity_keys"] == []
+    assert diff()["locked_activity_keys"] == ["a1"]
     with psycopg.connect(database_url()) as conn:
         conn.execute("update activities set title='修改内容' where revision_id=%s and activity_key='a1'", (new,))
     assert diff()["updated_activity_keys"] == ["a1"]
+
+
+def test_history_filters_and_sorts_before_pagination(env):
+    owner = env["user"]["id"]
+    revision_store.confirm_revision(owner, env["itinerary_id"], env["base_id"], None)
+    ids = {}
+    for city, date in [("350100", "2027-01-01"), ("350100", "2027-03-01"), ("350200", "2027-02-01")]:
+        itinerary_id, revision_id = uuid.uuid4(), uuid.uuid4()
+        snapshot = REQUEST.model_dump(mode="json") | {"city_code": city, "start_date": date}
+        with psycopg.connect(database_url()) as conn:
+            conn.execute("""insert into itineraries (id, owner_user_id, title, city_code, status)
+                           values (%s,%s,'分页测试',%s,'draft')""", (itinerary_id, owner, city))
+            conn.execute("""insert into revisions (id, itinerary_id, revision_no, status, request_snapshot, total_fen)
+                           values (%s,%s,1,'candidate',%s,0)""", (revision_id, itinerary_id, Json(snapshot)))
+        revision_store.confirm_revision(owner, str(itinerary_id), str(revision_id), None)
+        ids[date] = str(itinerary_id)
+
+    first, total = itinerary_store.list_itineraries(owner, 1, 1, "350100", "latest")
+    second, total2 = itinerary_store.list_itineraries(owner, 2, 1, "350100", "latest")
+    earliest, _ = itinerary_store.list_itineraries(owner, 1, 1, "350100", "earliest")
+    assert total == total2 == 2
+    assert first[0]["id"] == ids["2027-03-01"]
+    assert second[0]["id"] == earliest[0]["id"] == ids["2027-01-01"]

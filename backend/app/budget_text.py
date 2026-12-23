@@ -8,7 +8,7 @@ MONEY_RULE = (
 )
 
 _SUMMARY = re.compile(
-    r"(?:预算|总计|合计|总额|总费用|总花费|总开销|全程费用|人均花费|余款|结余|超支|实际花费)"
+    r"(?:预算|总计|合计|总额|总费用|总花费|总开销|全程费用|人均花费|余款|结余|超支|实际花费|实际估算|全员估算)"
     r"[^。；]{0,35}(?:\d|[零一二三四五六七八九十百千万]+元)|"
     r"\d[\d,.，]*\s*(?:万|千)?元.{0,8}(?:上限|预算)|预算(?:充足|有余)"
 )
@@ -30,6 +30,10 @@ def clean_warnings(items: list[str]) -> list[str]:
 def plan_warnings(days, plan):
     items = [item.model_dump() for item in plan.budget_items]
     notes = [w for w in plan.warnings if not w.startswith("以下项目未单列正金额")]
+    for day in range(1, days + 1):
+        stays = [a for a in plan.activities if a.day_index == day and a.kind == "stay"]
+        if len(stays) > 1 or (day == days and stays):
+            notes.append(f"第{day}天列有{'多项' if len(stays) > 1 else '末日'}住宿，请核对实际间夜及是否重复计费。")
     return clean_warnings(notes) + coverage_notes(days, items)
 
 

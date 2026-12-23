@@ -31,8 +31,15 @@ const maxCategory = (category: typeof categoryOrder[number]) => Math.max(1, ...o
 const activities = (item: Option) => item.revision.days.flatMap(day => day.activities)
 const targetText = ref('')
 const targets = computed(() => [...new Set(targetText.value.split(/[、，,\n]/).map(x => x.trim()).filter(Boolean))])
+const fuzhouAliases = [
+  ['三坊七巷', '南后街'], ['上下杭', '上杭路', '下杭路'], ['烟台山'],
+  ['西湖公园', '福州西湖'], ['闽江夜游', '闽江夜景', '闽江游船'],
+  ['福道', '福州城市森林步道'], ['鼓山'],
+]
 function covers(item: Option, target: string) {
-  return activities(item).some(a => a.kind === 'attraction' && [a.title, a.place?.name].some(name => name?.includes(target)))
+  const aliases = item.revision.request.city_code === '350100'
+    ? fuzhouAliases.find(group => group.includes(target)) ?? [target] : [target]
+  return activities(item).some(a => a.kind === 'attraction' && aliases.some(alias => a.place?.name.includes(alias)))
 }
 function special(item: Option) {
   return activities(item).filter(a => a.kind !== 'stay' && !options.value.some(other =>
@@ -46,8 +53,8 @@ function selectOption(index: number) {
 }
 watch(trip, request => {
   const text = [...(request?.preferences ?? []), request?.notes ?? ''].join('、')
-  const landmarks = request?.city_code === '350100' ? ['三坊七巷','上下杭','烟台山','西湖公园','闽江夜景'] : []
-  targetText.value = landmarks.filter(name => text.includes(name)).join('、')
+  const landmarks = request?.city_code === '350100' ? fuzhouAliases : []
+  targetText.value = landmarks.flatMap(group => group.find(name => text.includes(name)) ?? []).join('、')
 })
 let controller: AbortController | undefined
 
@@ -179,7 +186,7 @@ async function choose(item: Option) {
         <label>指定景点覆盖（填写需要核对的地点名称）
           <input v-model="targetText" placeholder="例如：三坊七巷、烟台山">
         </label>
-        <p class="muted">根据返回的景点活动标题和核验地点名称匹配，别名或夜景描述可能需要人工核对。</p>
+        <p class="muted">根据景点活动的核验地点名称匹配，福州常用别名自动识别。未匹配时请查看方案提示。</p>
         <div v-if="targets.length" class="coverage-scroll"><table>
           <thead><tr><th>地点</th><th v-for="item in options" :key="item.itinerary_id">{{ item.label }}</th></tr></thead>
           <tbody><tr v-for="target in targets" :key="target"><th>{{ target }}</th><td v-for="item in options" :key="item.itinerary_id" :class="{covered:covers(item,target)}">{{ covers(item,target) ? '✓ 已匹配' : '待核对' }}</td></tr></tbody>
