@@ -28,6 +28,7 @@ from app.services.place_photos import enrich_photos
 from app.services.price_catalog import active_records, catalog_places, evidence_for
 from app.services.retrieval import retrieve
 from app.services.weather import load_weather_advice
+from app.services.web_retrieval import retrieve_web
 
 EVIDENCE_SNIPPET_CHARS = 240
 FUZHOU_LANDMARKS = {
@@ -125,20 +126,29 @@ async def run_generation(payload: dict, on_stage, owner_user_id: str, *, job_id:
     on_stage("retrieve_or_candidates")
     # 地图查询与攻略召回独立。高德天气仍排在地点之后，避免瞬间增加同一服务的并发。
     guides = asyncio.create_task(_guide_evidence(request))
+    online = asyncio.create_task(retrieve_web(settings, request, city_name))
     try:
         places = (await build_candidates(request.city_code, tuple(targets)) if targets
                   else await build_candidates(request.city_code))
         weather_notes, weather_warnings = await load_weather_advice(request, job_id=job_id)
-        evidence = await guides
+        try:
+            evidence = await guides
+        except ServiceError:
+            evidence = {}
+            weather_warnings.append("本地攻略检索暂不可用，已继续使用其他可核验资料。")
+        web_evidence, web_warnings = await online
+        evidence.update(web_evidence)
+        weather_warnings = [*weather_warnings, *web_warnings]
         if active_records(request.city_code):
             priced_places = await asyncio.to_thread(catalog_places, request.city_code)
             known = {p.poi_id for p in places}
             places.extend(p for p in priced_places if p.poi_id not in known)
             evidence.update(evidence_for(request, places))
     finally:
-        if not guides.done():
-            guides.cancel()
-        await asyncio.gather(guides, return_exceptions=True)
+        for task in (guides, online):
+            if not task.done():
+                task.cancel()
+        await asyncio.gather(guides, online, return_exceptions=True)
 
     for place in places:
         evidence[place.poi_id] = {
@@ -175,7 +185,14 @@ async def run_generation(payload: dict, on_stage, owner_user_id: str, *, job_id:
 
     async with httpx.AsyncClient(trust_env=False) as client:
         service = TravelAIService(CompactPlanGenerator(DashScopeAdapter(settings, client)))
-        generated = await service.generate(request, places, evidence, weather_notes=weather_notes)
+        try:
+            generated = await service.generate(request, places, evidence, weather_notes=weather_notes)
+        except ServiceError as exc:
+            if exc.code not in ("INVALID_PLAN", "INVALID_MODEL_OUTPUT"):
+                raise
+            log_event("single_plan_retry", job_id=job_id, code=exc.code)
+            generated = await service.generate(request, places, evidence, weather_notes=weather_notes,
+                                               variant_instruction="严格检查所有费用分项求和不得超过总预算；宁可减少收费活动。")
     plan: Plan = generated.value
     landmark_warnings(plan, places, targets)
     if weather_warnings:

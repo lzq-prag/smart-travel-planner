@@ -111,6 +111,14 @@ watch(() => route.params.token, async (token, _previous, onCleanup) => {
         </ul>
         <p v-else class="muted">暂无费用明细。</p>
       </section>
+      <section v-if="revision.evidence.length" class="panel">
+        <h2>行程资料来源</h2>
+        <ul class="records"><li v-for="item in revision.evidence" :key="item.id">
+          <strong>{{ item.source_type === 'web' ? '联网检索' : item.source_type === 'guide' ? '本地攻略' : item.source_type === 'map' ? '地图核验' : '费用参考' }} · {{ item.title }}</strong>
+          <p>{{ item.snippet }}</p>
+          <a v-if="item.source_url && /^https?:\/\//i.test(item.source_url)" :href="item.source_url" target="_blank" rel="noopener noreferrer">查看来源</a>
+        </li></ul>
+      </section>
       <section v-if="revision.warnings.length" class="panel">
         <h2>行程提示</h2>
         <p v-for="(warning, index) in revision.warnings" :key="index" class="notice">{{ typeof warning === 'string' ? warning : warning.message }}</p>

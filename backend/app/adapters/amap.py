@@ -22,8 +22,11 @@ _PREFIX_LEN = 4
 
 
 def city_prefix(city_code: str) -> str:
-    stripped = city_code.rstrip("0")
-    return stripped if len(stripped) >= 2 else city_code[:2]
+    if city_code.endswith("0000"):
+        return city_code[:2]
+    if city_code.endswith("00"):
+        return city_code[:4]
+    return city_code
 
 
 @dataclass(frozen=True)
@@ -74,7 +77,7 @@ class AmapAdapter:
                 "citylimit": "true",
                 "offset": offset,
                 "page": 1,
-                "extensions": "base",
+                "extensions": "all",
             },
         )
         places = self._to_places(payload, city_code, city_name)
@@ -126,6 +129,10 @@ class AmapAdapter:
             raise ServiceError("MAP_UNAVAILABLE", "Map service returned invalid JSON") from None
         if not isinstance(data, dict) or data.get("status") != "1":
             # 高德用 status/infocode 表达失败（如 10001 无效 Key、10003 超配额）
+            if isinstance(data, dict) and str(data.get("infocode")) in ("10003", "10044", "10045"):
+                raise ServiceError("MAP_UNAVAILABLE", "Map daily query limit reached", {"daily_limit": True})
+            if isinstance(data, dict) and str(data.get("infocode")) == "10021":
+                raise ServiceError("RATE_LIMITED", "Map query frequency limit reached")
             raise ServiceError("MAP_UNAVAILABLE", "Map service unavailable")
         return data
 
@@ -139,7 +146,7 @@ class AmapAdapter:
             adcode = str(item.get("adcode", ""))
             location = str(item.get("location", ""))
             poi_id = str(item.get("id", ""))
-            if not poi_id or poi_id in seen:
+            if not poi_id or poi_id in seen or not str(item.get("name") or "").strip():
                 continue
             # 同城校验：优先用区县 adcode 前缀；高德 base 版可能不返回 adcode，
             # 此时退化为 cityname 精确匹配（跨城污染防线不能因此失效）。
@@ -147,7 +154,8 @@ class AmapAdapter:
             if adcode:
                 in_city = adcode.startswith(prefix)
             else:
-                in_city = bool(city_name) and cityname == city_name
+                in_city = (bool(city_name) and cityname == city_name
+                           and (city_code.endswith("00") or item.get("adname") == city_name))
             if not in_city:
                 continue
             try:
@@ -162,7 +170,7 @@ class AmapAdapter:
                 Place(
                     poi_id=poi_id,
                     city_code=city_code,
-                    name=str(item.get("name", "")).strip() or poi_id,
+                    name=str(item.get("name", "")).strip(),
                     address=str(item.get("address", "")).strip(),
                     lng=lng,
                     lat=lat,

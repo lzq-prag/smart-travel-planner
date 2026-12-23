@@ -7,7 +7,7 @@ import { dateTime, money } from '../format'
 import { Cloud, CloudRain, CloudSnow, CloudLightning, Sun, LockKeyhole, MapPin, X, Check } from '@lucide/vue'
 import TravelBackdrop from '../components/TravelBackdrop.vue'
 import FlightLine from '../components/FlightLine.vue'
-import { cities, vReveal } from '../journey'
+import { cityInfo, loadCityDirectory, vReveal } from '../journey'
 import AmountText from '../components/AmountText.vue'
 import TripSouvenir from '../components/TripSouvenir.vue'
 import TravelAlbum from '../components/TravelAlbum.vue'
@@ -75,7 +75,8 @@ const preview = ref<HTMLDialogElement>()
 const photo = ref({ url:'', title:'' })
 const celebration = ref(false)
 let celebrationTimer: ReturnType<typeof setTimeout>
-const cityName = computed(() => cities.find(c => c.code === detail.value?.city_code)?.name ?? '旅行计划')
+const cityName = computed(() => cityInfo(detail.value?.city_code)?.name ?? '旅行计划')
+void loadCityDirectory()
 const countdown = computed(() => {
   const date = revision.value?.request.start_date
   if (!date) return ''
@@ -111,7 +112,7 @@ const day = computed(() => revision.value?.days.find(item => item.day_index === 
 const selectedWeather = computed(() => forecast.value.find(item => item.date === day.value?.date))
 const current = computed(() => revision.value?.id === detail.value?.current_revision_id)
 const categories = { transport: '交通', stay: '住宿', food: '餐饮', ticket: '门票', other: '其他' }
-const sources = { guide: '攻略', map: '地图核验', estimate: '费用估算' }
+const sources = { guide: '攻略', map: '地图核验', estimate: '费用估算', web: '联网检索' }
 const evidenceGroups = computed(() => Object.entries(sources)
   .map(([type, label]) => ({
     type,
@@ -402,7 +403,7 @@ function durationLabel(activity: Activity) {
   return rest === 0 ? hours + ' 小时' : hours + ' 小时 ' + rest + ' 分'
 }
 function badges(activity: Activity) {
-  return [...new Set(activity.evidence_ids.map(id => evidence(id)?.source_type).filter((value): value is 'guide' | 'map' | 'estimate' => Boolean(value)))]
+  return [...new Set(activity.evidence_ids.map(id => evidence(id)?.source_type).filter((value): value is 'guide' | 'map' | 'estimate' | 'web' => Boolean(value)))]
 }
 function sourceLabel(type: string) {
   return type in sources ? sources[type as keyof typeof sources] : type
@@ -490,7 +491,7 @@ function timelineFor(item: Schema['DayView']): TimelineEntry[] {
         <p v-if="revision.summary">{{ revision.summary }}</p>
         <p v-for="(warning, index) in revision.warnings" :key="index" class="notice">{{ typeof warning === 'string' ? warning : warning.message }}</p>
         <p v-if="!revision.evidence.some(item => item.source_type === 'guide')" class="notice">
-          攻略依据不足。请结合已展示的地点来源核对行程，费用和营业信息以实际情况为准。
+          该城市暂无本地攻略。请核对已展示的联网资料和地图来源，费用和营业信息以实际情况为准。
         </p>
         <div v-if="revision.status === 'candidate'" class="row no-print">
           <p class="notice">这是候选版本，需确认后生效。</p>

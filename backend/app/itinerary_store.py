@@ -399,7 +399,7 @@ def _build_evidence(rows):
                 "snippet": snapshot.get("snippet") or snapshot.get("content"),
                 "source_url": snapshot.get("source_url"),
                 "poi_id": str(poi_id) if poi_id else None,
-                "fetched_at": _iso(fetched_at),
+                "fetched_at": snapshot.get("fetched_at") or _iso(fetched_at),
             }
         )
     return result

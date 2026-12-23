@@ -6,7 +6,7 @@ import { dateTime, money } from '../format'
 
 import { ArrowUpRight, MapPinned, Plus, Trash2 } from '@lucide/vue'
 import MapCanvas from '../components/MapCanvas.vue'
-import { cities, scenery, vReveal } from '../journey'
+import { cityInfo, rememberCityDirectory, scenery, vReveal } from '../journey'
 
 const footprints = ref(false), selected = ref<string|null>(null), collecting = ref(false), incomplete = ref(false)
 async function locate(code:string){
@@ -16,9 +16,10 @@ async function locate(code:string){
   document.querySelector<HTMLAnchorElement>('[data-city="'+code+'"] a')?.focus()
 }
 const cityCodes = ref<string[]>([])
-const points = computed(() => cities.filter(c => cityCodes.value.includes(c.code)).map(c => ({
-  id:c.code, title:c.name, lng:c.point[0]!,lat:c.point[1]!,color:'#076bca',
-})))
+const points = computed(() => cityCodes.value.flatMap(code => {
+  const city = cityInfo(code)
+  return city?.point ? [{id:city.code,title:city.name,lng:city.point[0]!,lat:city.point[1]!,color:'#076bca'}] : []
+}))
 let collection: AbortController | undefined
 async function collect() {
   if (!history.value) return
@@ -108,6 +109,7 @@ async function remove(item: Schema['ItinerarySummary']) {
 onMounted(() => {
   void load()
   void api<Schema['CityView'][]>('/cities').then(cities => {
+    rememberCityDirectory(cities)
     cityNames.value = Object.fromEntries(cities.map(city => [city.code, city.name]))
   }).catch(() => undefined)
 })

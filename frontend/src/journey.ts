@@ -1,4 +1,5 @@
 import { ref, type ObjectDirective } from 'vue'
+import { api, type Schema } from './api/client'
 
 export const destinations = [
   { code: '350200', name: '厦门', point: [118.09, 24.48] },
@@ -21,6 +22,20 @@ export const cities = [...destinations,
   { code: '360700', name: '赣州', point: [114.94, 25.83] },
   { code: '361100', name: '上饶', point: [117.94, 28.45] },
 ]
+const cityDirectory = ref<Record<string, Schema['CityView']>>({})
+export function rememberCityDirectory(entries: Schema['CityView'][]) {
+  cityDirectory.value = Object.fromEntries(entries.map(city => [city.code, city]))
+}
+export async function loadCityDirectory() {
+  try { rememberCityDirectory(await api<Schema['CityView'][]>('/cities')) }
+  catch { /* Existing static destinations remain available. */ }
+}
+export function cityInfo(code?: string) {
+  if (!code) return undefined
+  const local = cities.find(city => city.code === code), remote = cityDirectory.value[code]
+  if (!remote && !local) return undefined
+  return { code, name: remote?.name ?? local!.name, point: remote?.center ?? local?.point }
+}
 export function scenery(code?: string) {
   return '/scenery/' + (destinations.some(c => c.code === code) ? code : 'coast') + '.webp'
 }

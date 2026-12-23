@@ -33,7 +33,8 @@ def write_plan(cur, revision_id: str, plan: Plan, evidence: dict, request: TripR
         ]))
         for activity in plan.activities
     }
-    referenced = sorted({eid for ids in references.values() for eid in ids})
+    referenced = sorted({eid for ids in references.values() for eid in ids}
+                        | {eid for eid, meta in evidence.items() if meta["source_type"] == "web"})
     mapping: dict[str, str] = {}
     for old_id in referenced:
         meta = evidence.get(old_id)
@@ -96,10 +97,13 @@ def write_plan(cur, revision_id: str, plan: Plan, evidence: dict, request: TripR
         snapshot = next((q for q in snapshots if q and q["poi_id"] == activity.poi_id and
                          q["category"] == item.category and q["total_fen"] == item.amount_fen and
                          (request is None or _eligible(q, activity, request))), None)
+        basis = item.basis
+        if item.amount_fen > 0 and not snapshot and any(meta["source_type"] == "web" for meta in evidence.values()):
+            basis = "预算参考（非实时报价）：" + basis if not basis.startswith("预算参考（非实时报价）：") else basis
         cur.execute(
             """insert into budget_items (id, revision_id, activity_id, day_index, category, amount_fen, basis, source_snapshot)
                values (%s, %s, %s, %s, %s, %s, %s, %s)""",
             (uuid4(), revision_id, activity_ids.get(item.activity_key), item.day_index,
-             item.category, item.amount_fen, item.basis, Json(snapshot) if snapshot else None),
+             item.category, item.amount_fen, basis, Json(snapshot) if snapshot else None),
         )
     return total_fen

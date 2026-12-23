@@ -5,6 +5,7 @@
 """
 import asyncio
 from itertools import zip_longest
+from time import perf_counter
 
 from app.errors import ServiceError
 
@@ -16,6 +17,7 @@ from app.adapters.maps import Place
 from app.config import load_settings
 from app.db import database_url
 from app.poi_store import upsert_places
+from app.observability import log_event
 
 DEFAULT_QUERIES = ("景点", "博物馆", "公园")
 PER_QUERY_LIMIT = 10
@@ -35,21 +37,33 @@ async def build_candidates(
     per_query: int = PER_QUERY_LIMIT,
     limit: int = TOTAL_LIMIT,
 ) -> list[Place]:
+    started = perf_counter()
     settings = load_settings()
     city_name = await asyncio.to_thread(_city_name, city_code)
-    groups = []
     async with httpx.AsyncClient(trust_env=False) as client:
         adapter = AmapAdapter(settings, client)
-        for keyword in keywords:
-            if keyword not in DEFAULT_QUERIES:
-                await asyncio.sleep(0.25)
-            try:
-                places = await adapter.search_places(city_code, keyword, offset=per_query, city_name=city_name)
-            except ServiceError as exc:
-                if keyword in DEFAULT_QUERIES or exc.code not in ("RATE_LIMITED", "DEPENDENCY_UNAVAILABLE", "MAP_UNAVAILABLE"):
-                    raise
-                break
-            groups.append(places)
+        semaphore = asyncio.Semaphore(2)
+        daily_limit = asyncio.Event()
+
+        async def search(keyword):
+            async with semaphore:
+                if daily_limit.is_set():
+                    return []
+                for attempt in range(2):
+                    try:
+                        return await asyncio.wait_for(adapter.search_places(
+                            city_code, keyword, offset=per_query, city_name=city_name), 6)
+                    except ServiceError as exc:
+                        if exc.details.get("daily_limit"):
+                            daily_limit.set()
+                            return []
+                        if attempt == 0:
+                            await asyncio.sleep(0.8)
+                    except TimeoutError:
+                        pass
+                return []
+
+        groups = await asyncio.gather(*(search(keyword) for keyword in keywords))
 
     merged: dict[str, Place] = {}
     for row in zip_longest(*groups):
@@ -57,6 +71,11 @@ async def build_candidates(
             if place and place.city_code == city_code:
                 merged.setdefault(place.poi_id, place)
     selected = list(merged.values())[:limit]
+    if not selected:
+        cached = await asyncio.to_thread(_cached_places, city_code, limit)
+        log_event("map_candidates", elapsed_ms=round((perf_counter()-started)*1000), candidates=len(cached), cache_fallback=True, daily_limit=daily_limit.is_set())
+        return cached
+    log_event("map_candidates", elapsed_ms=round((perf_counter()-started)*1000), candidates=len(selected), cache_fallback=False)
     mapping = await asyncio.to_thread(upsert_places, selected)
     return [
         Place(
@@ -70,3 +89,13 @@ async def build_candidates(
         for place in selected
         if place.poi_id in mapping
     ]
+
+
+
+def _cached_places(city_code: str, limit: int) -> list[Place]:
+    with psycopg.connect(database_url()) as conn, conn.cursor() as cur:
+        cur.execute("""select id,name,address,lng,lat from pois where city_code=%s
+                       and fetched_at > now() - interval '1 day' order by fetched_at desc limit %s""",
+                    (city_code,limit))
+        return [Place(poi_id=str(row[0]),city_code=city_code,name=row[1],address=row[2],lng=row[3],lat=row[4])
+                for row in cur.fetchall()]

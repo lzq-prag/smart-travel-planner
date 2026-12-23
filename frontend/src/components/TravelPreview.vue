@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import { computed, ref, watchEffect } from 'vue'
 import { ChevronLeft, ChevronRight, Pause, Play } from '@lucide/vue'
-import { cities, scenery } from '../journey'
+import { cityInfo, scenery } from '../journey'
 import { playing } from '../motion'
 import { money } from '../format'
 import { readDraft, type JobPreviewTicket } from '../drafts'
@@ -9,9 +9,9 @@ import { readDraft, type JobPreviewTicket } from '../drafts'
 const props = defineProps<{code?: string; id: string; editing?: boolean}>()
 const ticket = readDraft<JobPreviewTicket>('ticket:'+props.id)
 const SLIDE_MS = 3000
-const city = cities.find(c => c.code === props.code)
+const city = computed(() => cityInfo(props.code))
 const views = [...new Set([
-  ...(city ? [scenery(city.code)] : []),
+  ...(props.code ? [scenery(props.code)] : []),
   ...(props.code === '350100' ? ['/scenery/slides/350100/lane.webp','/scenery/fuzhou-night.webp'] : []),
   ...(props.code === '350200' ? ['/scenery/island.webp','/scenery/moon.webp'] : []),
   ...(props.code === '532900' ? ['/scenery/lake.webp','/scenery/dali-sunset.webp','/scenery/erhai-night.webp'] : []),

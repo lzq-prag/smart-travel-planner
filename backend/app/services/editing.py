@@ -14,6 +14,8 @@ from app.services.ai import TravelAIService
 from app.services.candidates import build_candidates
 from app.services.place_photos import enrich_photos
 from app.services.retrieval import retrieve
+from app.services.generation import _has_guides
+from app.errors import ServiceError
 
 EVIDENCE_SNIPPET_CHARS = 240
 
@@ -55,8 +57,13 @@ async def run_edit(payload: dict, on_stage, owner_user_id: str, *, job_id: str, 
     for place in places:
         evidence.setdefault(place.poi_id, {"source_type": "map", "title": place.name,
                                            "snippet": place.address, "source_url": None})
-    chunks = await retrieve(request.city_code, instruction, limit=4)
-    for chunk in chunks.chunks:
+    chunks = None
+    if await asyncio.to_thread(_has_guides, request.city_code):
+        try:
+            chunks = await retrieve(request.city_code, instruction, limit=4)
+        except ServiceError:
+            pass
+    for chunk in chunks.chunks if chunks else ():
         evidence.setdefault(chunk.chunk_id, {
             "source_type": "guide",
             "title": chunk.document_title,

@@ -9,8 +9,14 @@ import httpx
 
 from app.adapters.dashscope import DashScopeAdapter, StructuredResult
 from app.config import load_settings
-from app.schemas import ParsedRequirements
+from app.schemas import Conflict, ParsedRequirements
+from app.services.cities import normalize, resolve_city, short
+from app.errors import ServiceError
 from app.services.ai import TravelAIService
+
+
+class DestinationParse(ParsedRequirements):
+    destination: str | None = None
 
 
 def _city_catalog() -> list[tuple[str, str]]:
@@ -29,4 +35,27 @@ async def parse_requirements(text: str) -> StructuredResult[ParsedRequirements]:
     cities = await asyncio.to_thread(_city_catalog)
     async with httpx.AsyncClient(trust_env=False) as client:
         service = TravelAIService(DashScopeAdapter(settings, client))
-        return await service.parse(text, cities)
+        result = await service.parse(text, cities, schema=DestinationParse)
+    value = result.value
+    code = value.fields.city_code
+    if code not in dict(cities):
+        code = None
+    if value.destination and not any(c.field == "city_code" for c in value.conflicts):
+        if not code or short(normalize(value.destination)) != short(dict(cities)[code]):
+            code = None
+            try:
+                matches = await resolve_city(value.destination)
+            except ServiceError:
+                matches = []
+                value.conflicts.append(Conflict(field="city_code", message="城市查询暂不可用，请稍后重试或选择已登记城市。"))
+            if len(matches) == 1 and matches[0]["enabled"]:
+                code = matches[0]["code"]
+            else:
+                names = "、".join(f"{m['name']}（{m['code']}）" for m in matches)
+                value.conflicts.append(Conflict(field="city_code", message=(
+                    f"目的地存在歧义，请选择：{names}" if names else "请确认中国境内目的地的完整行政区名称。")))
+    if any(c.field == "city_code" for c in value.conflicts):
+        code = None
+    value.fields.city_code = code
+    value.missing_fields = [f for f in ("city_code", "days", "people", "budget_fen") if getattr(value.fields, f) is None]
+    return StructuredResult(ParsedRequirements.model_validate(value.model_dump(exclude={"destination"})), result.calls)

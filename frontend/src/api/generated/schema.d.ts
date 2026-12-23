@@ -361,6 +361,49 @@ export interface paths {
         patch?: never;
         trace?: never;
     };
+    "/cities/search": {
+        parameters: {
+            query?: never;
+            header?: never;
+            path?: never;
+            cookie?: never;
+        };
+        /** 按国内行政区名称查询并登记有效目的地 */
+        get: {
+            parameters: {
+                query: {
+                    name: string;
+                };
+                header?: never;
+                path?: never;
+                cookie?: never;
+            };
+            requestBody?: never;
+            responses: {
+                /** @description 已核验的候选城市 */
+                200: {
+                    headers: {
+                        [name: string]: unknown;
+                    };
+                    content: {
+                        "application/json": {
+                            data: components["schemas"]["CityView"][];
+                            request_id: string;
+                            warnings: components["schemas"]["Warning"][];
+                        };
+                    };
+                };
+                401: components["responses"]["Unauthorized"];
+            };
+        };
+        put?: never;
+        post?: never;
+        delete?: never;
+        options?: never;
+        head?: never;
+        patch?: never;
+        trace?: never;
+    };
     "/cities/{code}/weather": {
         parameters: {
             query?: never;
@@ -1615,6 +1658,8 @@ export interface components {
             name: string;
             has_local_guides: boolean;
             enabled: boolean;
+            /** @description 高德行政区中心 GCJ02，经度在前 */
+            center?: number[];
         };
         ParseRequest: {
             text: string;
@@ -1865,7 +1910,7 @@ export interface components {
         EvidenceView: {
             id: string;
             /** @enum {string} */
-            source_type: "guide" | "map" | "estimate";
+            source_type: "guide" | "map" | "estimate" | "web";
             title?: string;
             snippet?: string;
             source_url?: string | null;

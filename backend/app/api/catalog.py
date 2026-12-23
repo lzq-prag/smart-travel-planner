@@ -6,12 +6,13 @@
 import asyncio
 
 import psycopg
-from fastapi import APIRouter, Depends, Request
+from fastapi import APIRouter, Depends, Query, Request
 
 from app.api.auth import current_user
 from app.db import database_url
 from app.main_helpers import envelope
 from app.services.weather import fetch_forecast
+from app.services.cities import resolve_city
 
 router = APIRouter(prefix="/api/v1", tags=["catalog"])
 
@@ -21,7 +22,7 @@ def fetch_cities() -> list[tuple]:
         cur.execute(
             """select c.code, c.name, c.enabled,
                       exists(select 1 from documents d
-                             where d.city_code = c.code and d.status = 'active') as has_guides
+                             where d.city_code = c.code and d.status = 'active') as has_guides, c.center_lng, c.center_lat
                from cities c
                where c.enabled
                order by c.code"""
@@ -32,11 +33,18 @@ def fetch_cities() -> list[tuple]:
 @router.get("/cities")
 async def list_cities(request: Request, user: dict = Depends(current_user)):
     rows = await asyncio.to_thread(fetch_cities)
-    data = [
-        {"code": code, "name": name, "has_local_guides": bool(has_guides), "enabled": bool(enabled)}
-        for code, name, enabled, has_guides in rows
-    ]
+    data = []
+    for code, name, enabled, has_guides, *center in rows:
+        item = {"code": code, "name": name, "has_local_guides": bool(has_guides), "enabled": bool(enabled)}
+        if center and all(value is not None for value in center):
+            item["center"] = [float(value) for value in center]
+        data.append(item)
     return envelope(data, request)
+
+
+@router.get("/cities/search")
+async def search_cities(request: Request, name: str = Query(min_length=1, max_length=40), user: dict = Depends(current_user)):
+    return envelope(await resolve_city(name), request)
 
 
 @router.get("/cities/{code}/weather")

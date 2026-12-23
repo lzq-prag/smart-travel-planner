@@ -62,7 +62,8 @@ class DashScopeAdapter:
             messages = payload.get("messages", [])
             log_event("model_timeout", endpoint=path, model=payload["model"],
                       elapsed_ms=round((perf_counter() - start) * 1000, 1),
-                      prompt_chars=sum(len(message["content"]) for message in messages))
+                      prompt_chars=sum(len(message["content"]) for message in messages),
+                      **({"web_search": True} if payload.get("enable_search") else {}))
             raise ServiceError("MODEL_TIMEOUT", "Model request timed out") from None
         except httpx.RequestError:
             raise ServiceError("DEPENDENCY_UNAVAILABLE", "Model service connection failed") from None
@@ -79,7 +80,8 @@ class DashScopeAdapter:
         usage = extract_usage(data)
         log_event("model_call", endpoint=path, model=payload["model"],
                   returned_model=data.get("model"),
-                  elapsed_ms=round((perf_counter() - start) * 1000, 1), **usage)
+                  elapsed_ms=round((perf_counter() - start) * 1000, 1), **usage,
+                  **({"web_search": True} if payload.get("enable_search") else {}))
         return data, CallRecord(payload["model"], data["model"], round(perf_counter() - start, 4),
                                 response.headers.get("x-request-id"))
 

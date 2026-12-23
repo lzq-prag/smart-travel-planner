@@ -1,7 +1,7 @@
 <script setup lang="ts">
 import FlightLine from '../components/FlightLine.vue'
 import TravelBackdrop from '../components/TravelBackdrop.vue'
-import { cities } from '../journey'
+import { cityInfo, loadCityDirectory } from '../journey'
 import { computed, onUnmounted, ref, watch } from 'vue'
 import { useRoute, useRouter } from 'vue-router'
 import { api, ApiError, errorText, type Schema } from '../api/client'
@@ -19,7 +19,8 @@ const options = ref<Option[]>([])
 const loading = ref(false), choosing = ref(''), error = ref('')
 const trip = computed(() => options.value[0]?.revision.request)
 const allUnderTarget = computed(() => options.value.length > 0 && options.value.every(item => percent(item) < 70))
-const destination = computed(() => cities.find(c => c.code === trip.value?.city_code))
+const destination = computed(() => cityInfo(trip.value?.city_code))
+void loadCityDirectory()
 const categories = { transport: '市内交通', stay: '住宿', food: '餐饮', ticket: '门票', other: '其他' }
 function percent(item: Option) {
   return item.revision.budget.total_fen / item.revision.request.budget_fen * 100

@@ -71,7 +71,7 @@ def render_markdown(data: dict) -> str:
         lines.append("## 资料来源")
         lines.append("")
         for source_type, snapshot in data["evidence"]:
-            label = {"guide": "攻略片段", "map": "地图核验", "estimate": "模型估算"}.get(source_type, source_type)
+            label = {"guide": "攻略片段", "map": "地图核验", "estimate": "模型估算", "web": "联网检索"}.get(source_type, source_type)
             title = (snapshot or {}).get("title") or "未命名"
             lines.append(f"- [{label}] {title}")
         lines.append("")
@@ -261,7 +261,7 @@ def render_pdf(data: dict) -> bytes:
     if data["evidence"]:
         writer.text("资料来源", size=14, before=18)
         for source_type, snapshot in data["evidence"]:
-            label = {"guide": "攻略片段", "map": "地图核验", "estimate": "模型估算"}.get(source_type, source_type)
+            label = {"guide": "攻略片段", "map": "地图核验", "estimate": "模型估算", "web": "联网检索"}.get(source_type, source_type)
             title = (snapshot or {}).get("title") or "未命名"
             writer.text(f"· [{label}] {title}", size=10, indent=4)
 

@@ -1,6 +1,6 @@
 <script setup lang="ts">
 import { Check, CircleCheck, CloudSun } from '@lucide/vue'
-import { cities, scenery } from '../journey'
+import { cityInfo, loadCityDirectory, scenery } from '../journey'
 import TravelPreview from '../components/TravelPreview.vue'
 import FlightLine from '../components/FlightLine.vue'
 import { computed, onMounted, onUnmounted, ref, watch } from 'vue'
@@ -10,7 +10,8 @@ import { planForm, readDraft, saveDraft, saveEditDraft, saveJobPreview, type Job
 
 const route = useRoute(), router = useRouter()
 const cityCode = readDraft<string>('destination:' + route.params.id)
-const city = cities.find(c => c.code === cityCode)
+const city = computed(() => cityInfo(cityCode))
+void loadCityDirectory()
 const path = '/jobs/' + encodeURIComponent(String(route.params.id))
 const job = ref<Schema['JobView']>(), error = ref(''), cancelling = ref(false)
 const retrying = ref(false), enqueue = submission()
@@ -22,7 +23,7 @@ const terminal = computed(() => ['succeeded', 'failed', 'cancelled'].includes(jo
 const showPreview = computed(() => (!terminal.value || arriving.value) && (job.value?.type === 'generate' || job.value?.type === 'edit'))
 const labels = { queued: '等待执行', running: '处理中', succeeded: '已完成', failed: '任务失败', cancelled: '已取消' }
 const phases = [
-  ['queued','等待执行'], ['retrieve_or_candidates','检索攻略与地点'], ['generate','AI 规划行程'],
+  ['queued','等待执行'], ['retrieve_or_candidates','检索攻略、联网资料与地点'], ['generate','AI 规划行程'],
   ['validate','校验结构与预算'], ['persist','保存行程'],
 ]
 const steps = computed(() => job.value?.type === 'export'
@@ -212,7 +213,7 @@ async function replan() {
     <header class="takeoff">
       <div v-if="city" class="porthole">
         <img :src="scenery(city.code)" alt="">
-        <div>{{ city.name }}<small>{{ city.point[1] }}° N · {{ city.point[0] }}° E</small></div>
+        <div>{{ city.name }}<small v-if="city.point">{{ city.point[1] }}° N · {{ city.point[0] }}° E</small></div>
       </div>
       <FlightLine v-if="!terminal || arriving" class="fly" :progress="arriving ? 1 : Math.max(0,currentStep)/(steps.length-1)" />
       <p class="kicker"><CircleCheck v-if="job?.status === 'succeeded'" class="inline-icon" /><CloudSun v-else class="inline-icon" />

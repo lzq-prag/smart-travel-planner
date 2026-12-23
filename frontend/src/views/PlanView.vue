@@ -3,7 +3,7 @@ import { getForecast, type Forecast } from '../forecast'
 import TravelBackdrop from '../components/TravelBackdrop.vue'
 import { computed, onMounted, reactive, ref, watch } from 'vue'
 import { CalendarDays, CalendarRange, Check, Compass, Layers, MapPin, Send, Sparkles, Users, Wallet, Gauge, Tickets, Plus } from '@lucide/vue'
-import { night, scenery, takeTrip } from '../journey'
+import { night, scenery, takeTrip, rememberCityDirectory } from '../journey'
 import { useRoute, useRouter } from 'vue-router'
 import { api, errorText, submission, type Schema } from '../api/client'
 import { planForm, readDraft, saveDraft, saveJobPreview, type PlanDraft } from '../drafts'
@@ -16,6 +16,7 @@ const allocation = computed(() => {
   return ['住宿','餐饮','市内交通','门票体验','机动预留'].map((label,i)=>({label,percent:weights[i]!, color:['#b59656','#e28c50','#3e92c9','#279b83','#a6afbc'][i]}))
 })
 const cities = ref<Schema['CityView'][]>([])
+const destinationSearch = ref('')
 const draft = readDraft<PlanDraft>('plan')
 const form = reactive({ ...planForm(), ...draft?.form })
 const text = ref(draft?.text ?? ''), busy = ref(false), error = ref(''), hints = ref<string[]>([])
@@ -66,7 +67,7 @@ const fields: Record<string, string> = { city_code: '目的地', days: '天数',
 const enabledCities = computed(() => cities.value.filter(city => city.enabled))
 const selectedCity = computed(() => enabledCities.value.find(city => city.code === form.city))
 async function load() {
-  try { cities.value = await api<Schema['CityView'][]>('/cities') }
+  try { cities.value = await api<Schema['CityView'][]>('/cities'); rememberCityDirectory(cities.value) }
   catch (e) { error.value = errorText(e) }
 }
 async function act(action: () => Promise<void>) {
@@ -75,13 +76,24 @@ async function act(action: () => Promise<void>) {
   error.value = ''
   try { await action() } catch (e) { error.value = errorText(e) } finally { busy.value = false }
 }
+function searchDestination() {
+  return act(async () => {
+    const matches = await api<Schema['CityView'][]>('/cities/search?name=' + encodeURIComponent(destinationSearch.value.trim()))
+    await load()
+    const enabled = matches.filter(city => city.enabled)
+    if (enabled.length === 1) form.city = enabled[0]!.code
+    else if (enabled.length > 1) hints.value = ['请从目的地下拉列表确认：' + enabled.map(city => city.name + ' (' + city.code + ')').join('、')]
+    else hints.value = ['未找到可核验的国内城市，请输入完整行政区名称。']
+  })
+}
 const parsedFields = ref<string[]>([])
 function parse() {
   parsedFields.value=[]
   return act(async () => {
     const result = await api<Schema['ParsedRequirements']>('/requirements/parse', { method: 'POST', body: { text: text.value.trim() } })
     const value = result.fields
-    form.city = value.city_code ?? form.city
+    if (value.city_code && !cities.value.some(city => city.code === value.city_code)) await load()
+    form.city = value.city_code ?? (result.conflicts.some(c => c.field === 'city_code') ? '' : form.city)
     form.days = value.days?.toString() ?? ''
     form.people = value.people?.toString() ?? form.people
     form.budget = value.budget_fen == null ? '' : String(value.budget_fen / 100)
@@ -144,10 +156,11 @@ onMounted(load)
       <h2>确认旅行需求</h2>
       <div class="grid">
         <label :class="{identified:parsedFields.includes('city_code')}"><MapPin class="inline-icon" /> 目的地
+          <div class="destination-search"><input aria-label="搜索国内城市" v-model="destinationSearch" placeholder="搜索其他国内城市或县级市" @keydown.enter.prevent="searchDestination"><button type="button" :disabled="busy || !destinationSearch.trim()" @click="searchDestination">搜索</button></div>
           <select v-model="form.city" required :aria-describedby="selectedCity?.has_local_guides === false ? 'city-guide-hint' : undefined">
             <option value="">请选择城市</option>
             <option v-for="city in enabledCities" :key="city.code" :value="city.code">
-              {{ city.name }}（{{ city.has_local_guides ? '有攻略' : '无攻略' }}）
+              {{ city.name }}（{{ city.code }} · {{ city.has_local_guides ? '有攻略' : '联网检索' }}）
             </option>
           </select>
         </label>
@@ -193,7 +206,7 @@ onMounted(load)
       <input id="interests" v-model="form.preferences" placeholder="也可以输入自己的偏好，用顿号分隔">
       <label>补充要求<textarea v-model="form.notes" rows="2" maxlength="1000"></textarea></label>
       <p v-if="error" role="alert" class="error">{{ error }} <button v-if="!cities.length" type="button" class="secondary" @click="load">重试加载城市</button></p>
-      <p v-if="selectedCity?.has_local_guides === false" id="city-guide-hint" class="muted">该城市暂无本地攻略，行程将基于高德地图候选生成，依据以地图核验为准</p>
+      <p v-if="selectedCity?.has_local_guides === false" id="city-guide-hint" class="muted">该城市暂无本地攻略，将联网检索资料并核验地图地点。</p>
       <button class="submit" :aria-busy="generating" :disabled="busy || !enabledCities.length">{{ generating ? '处理中…' : '生成行程' }}</button>
     </form>
     </div>
@@ -229,6 +242,7 @@ onMounted(load)
   </div>
 </template>
 <style scoped>
+.destination-search{display:flex;gap:8px;align-items:center;margin:6px 0}.destination-search input{min-width:0;flex:1}.destination-search button{flex-shrink:0}
 :global(main:has(.planner)) {
   max-width:none;
   padding:0 0 56px;

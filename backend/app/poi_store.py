@@ -24,7 +24,7 @@ def upsert_places(places: list[Place]) -> dict[str, str]:
             """insert into pois (id, provider, provider_poi_id, city_code, name, address, lng, lat,
                                  coord_system, fetched_at)
                values (%s, %s, %s, %s, %s, %s, %s, %s, 'GCJ02', now())
-               on conflict (provider, provider_poi_id) do update
+               on conflict (provider, provider_poi_id, city_code) do update
                   set name = excluded.name,
                       address = excluded.address,
                       lng = excluded.lng,
@@ -34,8 +34,8 @@ def upsert_places(places: list[Place]) -> dict[str, str]:
             rows,
         )
         cur.execute(
-            "select provider_poi_id, id from pois where provider = %s and provider_poi_id = any(%s)",
-            (PROVIDER, provider_ids),
+            "select provider_poi_id, id from pois where provider = %s and provider_poi_id = any(%s) and city_code = %s",
+            (PROVIDER, provider_ids, places[0].city_code),
         )
         return {provider_id: str(poi_uuid) for provider_id, poi_uuid in cur.fetchall()}
 

@@ -134,6 +134,9 @@ def test_cancel_guides_when_places_fail(monkeypatch):
     monkeypatch.setattr(generation, "load_settings", lambda: None)
     monkeypatch.setattr(generation, "_city_name", lambda _: "厦门")
     monkeypatch.setattr(generation, "_guide_evidence", guides)
+    async def no_web(*args):
+        return {}, []
+    monkeypatch.setattr(generation, "retrieve_web", no_web)
     monkeypatch.setattr(generation, "build_candidates", places)
     persist = AsyncMock()
     monkeypatch.setattr(generation, "enrich_photos", persist)

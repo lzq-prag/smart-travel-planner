@@ -37,7 +37,7 @@ class PriceRecord(BaseModel):
     source_age_note: str = ""
     planning_enabled: bool = True
     original_amount_minor: int | None = None
-    original_currency: Literal["HKD"] | None = None
+    original_currency: Literal["HKD", "MOP", "TWD"] | None = None
     fx_rate: Decimal | None = None
     fx_date: date | None = None
     fx_source_url: HttpUrl | None = None

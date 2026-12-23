@@ -21,6 +21,8 @@ PostgreSQL 17.12 + pgvector 0.8.0。迁移文件**按编号顺序各执行一次
 | `009_export_ics.sql` | 日历导出 | 004 | 放宽 `exports_format_check`，允许 `ics` |
 | `010_share_links.sql` | 只读分享 | 002、004 | `share_links` 与分享记录索引 |
 | `011_jobs_result_meta.sql` | 多方案对比 | 004 | `jobs.result_meta` 保存备选方案引用 |
+| `012_web_evidence_and_city_pois.sql` | 混合检索 | 003、004 | 新增 web 证据类型及地点按行政区归属的唯一约束 |
+| `013_city_centers.sql` | 动态城市目录 | 001、012 | 行政区中心 GCJ02 坐标 |
 
 **新建环境**（换机器、重建库）时按序执行：
 
@@ -41,14 +43,14 @@ SELECT extname, extversion FROM pg_extension WHERE extname = 'vector';   -- vect
 SELECT format_type(atttypid, atttypmod) FROM pg_attribute
  WHERE attrelid = 'chunks'::regclass AND attname = 'embedding';          -- vector(1024)
 SELECT count(*) FROM information_schema.tables WHERE table_schema = 'public';  -- 14
-SELECT count(*) FROM cities;                                             -- 17
+SELECT count(*) FROM cities;                                             -- 17 条种子起步，按需增加
 ```
 
 ## 设计决定
 
 - **主键与时间**：业务主键统一 UUID；时间戳为 `timestamptz`，按 UTC 写入、按 Asia/Shanghai 展示；出行日期为 `date`；金额为 `bigint` 整数分。
 - **枚举**：文档写 `enum`，SQL 用 `text + CHECK` 实现。语义一致，且新增取值只需改约束，不必处理 `ALTER TYPE` 的连锁依赖。
-- **城市码**：`varchar(6)`，CHECK 为 6 位数字，取市级 `adcode`（区别于高德 `citycode`）；其他来源经 `provider_city_code` 映射。
+- **城市码**：`varchar(6)`，CHECK 为 6 位数字，取市级或县级 `adcode`（区别于高德 `citycode`）；其他来源经 `provider_city_code` 映射。
 - **`has_local_guides`**：不落列，由 `documents` 是否存在 `status = 'active'` 的记录派生，避免与检索状态不一致。
 - **不可变版本**：`revisions`、`activities`、`budget_items`、`evidence` 建好后只插入不更新；只有 `itineraries` 有 `updated_at` 触发器。
 - **当前版本**：`itineraries.current_revision_id` 用 `DEFERRABLE INITIALLY DEFERRED` 外键，允许“先插入 revision 再切换当前版本”在同一事务内完成；“该版本必须属于同一行程且已确认”由应用层在事务内校验。

@@ -24,7 +24,7 @@ LEASE_SECONDS = 30
 
 STAGE_HINTS = {
     "queued": "排队中",
-    "retrieve_or_candidates": "检索攻略或获取候选地点",
+    "retrieve_or_candidates": "检索本地攻略、联网资料与地图地点",
     "generate": "生成行程",
     "validate": "校验结构、时段与预算",
     "persist": "保存行程",

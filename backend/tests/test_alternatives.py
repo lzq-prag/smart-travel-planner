@@ -111,6 +111,9 @@ def test_shared_inputs_and_enrichment(monkeypatch):
     monkeypatch.setattr(generation, "_city_name", lambda _: "厦门")
     monkeypatch.setattr(generation, "_has_guides", lambda _: False)
     monkeypatch.setattr(generation, "load_settings", Mock())
+    async def no_web(*args):
+        return {}, []
+    monkeypatch.setattr(generation, "retrieve_web", no_web)
     monkeypatch.setattr(generation, "build_candidates", candidates)
     monkeypatch.setattr(generation, "load_weather_advice", forecast)
     monkeypatch.setattr(generation, "enrich_photos", photos)

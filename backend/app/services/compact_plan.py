@@ -15,7 +15,7 @@ from app.services.price_catalog import prompt_quotes, apply_catalog
 from app.services.ai import JsonGenerator
 
 FORMAT = (
-    "仅按紧凑格式输出。places 中 P 编号同时是地点和地图证据，G 编号为攻略证据。"
+    "仅按紧凑格式输出。places 中 P 编号同时是地点和地图证据，G 编号为攻略或联网检索证据。"
     "activities 每行严格11列：[天序号,kind,标题,P编号或null,start_time,end_time,duration_min,"
     "证据编号数组,简短交通说明,该活动全员费用分,估价依据]。activity_key与顺序由系统按行生成。"
     "景点费用为门票，餐食为餐费，住宿为房费，free为其他费用。"
@@ -105,7 +105,7 @@ class CompactPlanGenerator:
             place["lat"] = round(place["lat"], 4)
             places[alias] = place
         for key, item in data["evidence"].items():
-            if item["source_type"] == "guide":
+            if item["source_type"] in ("guide", "web"):
                 alias = f"G{len(guides) + 1}"
                 refs[alias] = key
                 guides[alias] = [item["title"], item["snippet"]]

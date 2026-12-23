@@ -36,16 +36,22 @@ flowchart LR
     Web --> JS[高德地图 JS SDK]
 ```
 
+## 国内目的地与混合检索
+
+支持按需查询中国境内城市和县级目的地，包括港澳台城市级查询。城市目录与攻略库分离，城市名及中心坐标通过高德核验后登记。自然语言解析、目的地搜索均使用动态目录。已有攻略与价格库优先，联网资料、地图候选和本地向量检索并行，多方案共享检索上下文。联网来源快照保留获取时间与有效期；港澳台公开价格保留原币，只有具备来源和日期的有效汇率才进行人民币折算。
+
+已有数据库须执行 `012_web_evidence_and_city_pois.sql` 及 `013_city_centers.sql`。联网检索使用原有百炼模型及 API Key，无新增第三方账号依赖。地图和网页查询存在供应商额度及数据覆盖约束。真实测试、调用量及剩余限制见 [国内城市全覆盖与联网检索升级验收报告](docs/国内城市全覆盖与联网检索升级验收报告.md)。
+
 ## 当前状态
 
 | 部分 | 产物 | 状态 |
 | --- | --- | --- |
 | 需求与设计 | `docs/交接说明.md`、`docs/openapi.yaml` | 功能范围、技术设计与接口契约 |
-| 接口契约 | `docs/openapi.yaml` | 29 个 HTTP 操作（25 条路径）；与 FastAPI 生成的 OpenAPI 计数一致 |
+| 接口契约 | `docs/openapi.yaml` | 30 个 HTTP 操作（26 条路径）；与 FastAPI 生成的 OpenAPI 计数一致 |
 | 模型接入 | `app/adapters/dashscope.py`、`app/schemas.py`、`app/services/ai.py`、`compact_plan.py` | 百炼结构化生成、紧凑行程格式、引用与业务校验；后端测试覆盖 API、服务及 PostgreSQL 数据访问 |
-| 数据库 | `database/migrations/001—011` | PostgreSQL 17.12 + pgvector 0.8.0。008 新增编辑范围，009 支持 ICS 日历导出，010 新增分享链接，011 新增任务结果元数据。 |
+| 数据库 | `database/migrations/001—013` | PostgreSQL 17.12 + pgvector 0.8.0。008 新增编辑范围，009 支持 ICS 日历导出，010 新增分享链接，011 新增任务结果元数据，012 支持联网证据及行政区地点归属，013 新增中心坐标。 |
 | 评测数据 | `evaluation/*.jsonl` | 30 条规划样例 + 37 条检索查询；检索标注已定稿（`label_status=final`） |
-| Web API | `backend/app/main.py`、`app/api/`（含 `share_links.py`） | 已注册 29 个 HTTP 操作：健康检查、账号与会话、城市与天气、需求解析、行程与版本读写、生成/修改/导出任务、导出下载、路线距离、创建/查询/撤销分享及只读访问 |
+| Web API | `backend/app/main.py`、`app/api/`（含 `share_links.py`） | 已注册 30 个 HTTP 操作：健康检查、账号与会话、城市与天气、需求解析、行程与版本读写、生成/修改/导出任务、导出下载、路线距离、创建/查询/撤销分享及只读访问 |
 | 前端页面 | `frontend/` | P00—P06 与评测页已交付；`npm run lint` / `npm run build` 通过 |
 | 检索 / 地图 | `app/services/retrieval.py`、`app/adapters/amap.py` | 已实现：查询改写 + 同城召回；高德候选与同城校验 |
 | Worker | `app/worker.py`、`app/job_store.py`、`app/services/generation.py` | 独立 Worker 轮询领取任务、租约与心跳、阶段推进、失败重试及启动清扫；多方案结果通过 `jobs.result_meta` 保存引用 |
@@ -214,7 +220,7 @@ npm.cmd --prefix frontend run build
 
 1. **规划样例验收**：2026-12-17 全量真实生成首轮通过 14/25，串行复跑失败项后累计通过 16/25。2026-12-23 定向真实复测其余九条全部成功（均值 33.062 秒、最近秩 P95 45.213 秒），跨轮累计 25/25。单日编辑采用目标日输出后，20 次串行复测 P95 为 29.3 秒，达到 30 秒目标。
 2. **密钥管理**：通过本地 `.env` 设置百炼、高德和会话密钥，生产环境使用独立密钥；更换配置后可重跑 `scripts.smoke_ai`。
-4. **语料覆盖**：7 个城市有攻略（福州、厦门、北京、成都、大理、三亚、西安），其余 10 个城市走高德候选分支，属设计内降级；扩大证据链覆盖需补语料并更新 `documents.license_note`。
+4. **语料覆盖**：7 个城市有攻略（福州、厦门、北京、成都、大理、三亚、西安），未收录城市按需登记并走联网检索及高德候选分支；新增本地攻略时更新 `documents.license_note`。
 5. **图片外链**：高德 `store.is.autonavi.com` 的真实图片已通过 HTTPS 核查，`itinerary_store.py` 在地点照片响应处改写该域名的 HTTP URL。目标 HTTPS 部署仍需实际浏览器验证，其他图片域名需单独核查。上线时按自己的 HTTPS 环境验证图片和地图。
 6. **测试基线**：2026-12-21 实际执行 `.venv\Scripts\python.exe -m pytest -q backend/tests`，344 项通过、零跳过，58.94 秒；有一条 Starlette TestClient 依赖弃用警告。2026-12-23 全量回归 349 项通过、前端 lint 和 build 通过。
 

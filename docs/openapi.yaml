@@ -228,6 +228,31 @@ paths:
         '401':
           $ref: '#/components/responses/Unauthorized'
 
+  /cities/search:
+    get:
+      tags: [meta]
+      summary: 按国内行政区名称查询并登记有效目的地
+      parameters:
+        - name: name
+          in: query
+          required: true
+          schema: { type: string, maxLength: 40 }
+      responses:
+        '200':
+          description: 已核验的候选城市
+          content:
+            application/json:
+              schema:
+                type: object
+                required: [data, request_id, warnings]
+                properties:
+                  data:
+                    type: array
+                    items: { $ref: '#/components/schemas/CityView' }
+                  request_id: { type: string }
+                  warnings: { type: array, items: { $ref: '#/components/schemas/Warning' } }
+        '401':
+          $ref: '#/components/responses/Unauthorized'
   /cities/{code}/weather:
     get:
       tags: [meta]
@@ -1206,6 +1231,7 @@ components:
         name: { type: string }
         has_local_guides: { type: boolean }
         enabled: { type: boolean }
+        center: { type: array, minItems: 2, maxItems: 2, items: { type: number }, description: 高德行政区中心 GCJ02，经度在前 }
 
     ParseRequest:
       type: object
@@ -1622,7 +1648,7 @@ components:
         id: { type: string }
         source_type:
           type: string
-          enum: [guide, map, estimate]
+          enum: [guide, map, estimate, web]
         title: { type: string }
         snippet: { type: string }
         source_url:
