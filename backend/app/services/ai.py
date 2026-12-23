@@ -131,8 +131,8 @@ class TravelAIService:
             "missing_fields 必须准确列出 city_code、days、people、budget_fen 中缺失的字段。"
             + catalog_rule +
             "天数超出 1—5 或文本自相矛盾时，不填该字段并写入 conflicts，交给用户确认。"
-            + ("destination 填用户明确指定的中国境内目的地规范行政区名称（可包括县级市、港澳台），"
-               "识别简称别名；只填实际旅行目的地。多目的地或歧义时填 null 并说明冲突。"
+            + ("必须返回顶层 destination 字段，即使目的地不在城市码清单，也必须填用户明确指定的中国境内规范行政区名称（可包括县级市、港澳台）。"
+               "识别简称别名，例如羊城为广州市、香江为香港特别行政区；只填实际旅行目的地而非出发地。多目的地或无法确认时填 null 并说明冲突。"
                if schema is not ParsedRequirements else ""), text, schema)
 
     async def generate(self, request: TripRequest, places: list[Place], evidence: dict, *,

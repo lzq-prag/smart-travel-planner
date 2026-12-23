@@ -81,6 +81,7 @@ function searchDestination() {
     const matches = await api<Schema['CityView'][]>('/cities/search?name=' + encodeURIComponent(destinationSearch.value.trim()))
     await load()
     const enabled = matches.filter(city => city.enabled)
+    cities.value = cities.value.map(city => enabled.find(match => match.code === city.code) ?? city)
     if (enabled.length === 1) form.city = enabled[0]!.code
     else if (enabled.length > 1) hints.value = ['请从目的地下拉列表确认：' + enabled.map(city => city.name + ' (' + city.code + ')').join('、')]
     else hints.value = ['未找到可核验的国内城市，请输入完整行政区名称。']

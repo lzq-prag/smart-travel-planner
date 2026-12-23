@@ -78,6 +78,23 @@ async def resolve_city(name: str) -> list[dict]:
                 pass
             matches[code] = (label, center)
     resolved = [await asyncio.to_thread(register, code, label, center) for code,(label,center) in matches.items()]
+    if len(resolved) > 1:
+        # 同名区县只在真实存在多个候选时补查上级，便于用户确认。
+        async with httpx.AsyncClient(trust_env=False) as client:
+            adapter = AmapAdapter(settings, client)
+            for city in resolved:
+                code = city["code"]
+                if code.endswith("00"):
+                    continue
+                parent = code[:2] + "0000" if code[:2] in ("11","12","31","50","81","82") else code[:4] + "00"
+                try:
+                    data = await asyncio.wait_for(adapter._get("/config/district", {
+                        "key":settings.amap_api_key.get_secret_value(),"keywords":parent,"subdistrict":0}), 4)
+                    parent_name = next((item.get("name") for item in data.get("districts", []) if item.get("adcode") == parent), None)
+                    if parent_name:
+                        city["name"] = f"{parent_name} · {city['name']}"
+                except (ServiceError, TimeoutError):
+                    pass
     if resolved:
         if len(_cache) >= 128:
             _cache.pop(next(iter(_cache)))

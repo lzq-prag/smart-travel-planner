@@ -53,3 +53,21 @@ def test_web_cache_and_failure(monkeypatch):
         assert not missing and warnings and post.await_count == 3
     asyncio.run(run())
     web_retrieval._cache.clear()
+
+
+
+def test_unknown_destination_alias_resolves_without_invented_code(monkeypatch):
+    from app.adapters.dashscope import StructuredResult
+    from app.services import planning
+    from app.schemas import ParsedFields
+    parsed = planning.DestinationParse(fields=ParsedFields(days=2, people=2, budget_fen=200000),
+                                       missing_fields=["city_code"], conflicts=[], destination=None)
+    monkeypatch.setattr(planning, "load_settings", lambda: object())
+    monkeypatch.setattr(planning, "_city_catalog", lambda: [])
+    monkeypatch.setattr(planning.TravelAIService, "parse", AsyncMock(return_value=StructuredResult(parsed, ())))
+    resolve = AsyncMock(return_value=[{"code":"440100", "name":"广州市", "enabled":True}])
+    monkeypatch.setattr(planning, "resolve_city", resolve)
+    result = asyncio.run(planning.parse_requirements("两个人去羊城玩两天，总预算2000元"))
+    assert result.value.fields.city_code == "440100"
+    assert not result.value.missing_fields
+    resolve.assert_awaited_once_with("广州市")

@@ -4,19 +4,20 @@
 由 main.py 的统一异常处理器按附录 A 映射为 HTTP 响应。
 """
 import asyncio
+import re
 
 import httpx
 
 from app.adapters.dashscope import DashScopeAdapter, StructuredResult
 from app.config import load_settings
 from app.schemas import Conflict, ParsedRequirements
-from app.services.cities import normalize, resolve_city, short
+from app.services.cities import ALIASES, normalize, resolve_city, short
 from app.errors import ServiceError
 from app.services.ai import TravelAIService
 
 
 class DestinationParse(ParsedRequirements):
-    destination: str | None = None
+    destination: str | None
 
 
 def _city_catalog() -> list[tuple[str, str]]:
@@ -40,11 +41,16 @@ async def parse_requirements(text: str) -> StructuredResult[ParsedRequirements]:
     code = value.fields.city_code
     if code not in dict(cities):
         code = None
-    if value.destination and not any(c.field == "city_code" for c in value.conflicts):
-        if not code or short(normalize(value.destination)) != short(dict(cities)[code]):
+    destination = value.destination
+    if not destination and not code:
+        alias = next((name for name in ALIASES if re.search(r"(?:去|到|前往|游览|目的地[是为]?)\s*" + re.escape(name), text)), None)
+        if alias:
+            destination = normalize(alias)
+    if destination and not any(c.field == "city_code" for c in value.conflicts):
+        if not code or short(normalize(destination)) != short(dict(cities)[code]):
             code = None
             try:
-                matches = await resolve_city(value.destination)
+                matches = await resolve_city(destination)
             except ServiceError:
                 matches = []
                 value.conflicts.append(Conflict(field="city_code", message="城市查询暂不可用，请稍后重试或选择已登记城市。"))
